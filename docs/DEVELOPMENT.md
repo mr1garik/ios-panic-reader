@@ -62,7 +62,7 @@ python app/ios_panic_reader.py --cli путь\к\логам
 * `tests/` — тесты, `tests/samples/` — примеры логов, `tests/cases/` — реальные случаи с известной поломкой
 * `tools/` — скриншоты для README, сбор фраз для перевода, проверка точности на случаях (`check_cases.py`)
 * `docs/` — эта страница, текст к релизу (`RELEASE_NOTES.md`), скриншоты
-* `assets/` — иконка программы (`icon.svg` — исходник, `.ico` для Windows, `.icns` для Mac)
+* `assets/` — значок программы: исходники `icon.svg` (полный), `icon_small.svg` (24–32 px), `icon_tiny.svg` (16 px), `icon_mac*.svg` (Mac, по сетке Apple). Из них `node tools/make_icons.js` собирает `.png`, `.ico` и `.icns`
 * `VERSION` — номер версии: новый номер → GitHub сам выпустит релиз
 
 ## Ограничения

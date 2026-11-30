@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- iOS Panic Reader: 16 px — без ножек, крупный «!» (иначе мелочь сливается) -->
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="#1d4ed8"/>
+  <rect x="224" y="224" width="576" height="576" rx="110" fill="#ffffff"/>
+  <path d="M512 330v230" stroke="#dc2626" stroke-width="150" stroke-linecap="round"/>
+  <circle cx="512" cy="690" r="80" fill="#dc2626"/>
+</svg>
