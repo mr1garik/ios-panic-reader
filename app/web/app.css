@@ -167,7 +167,7 @@ hr { border: 0; border-top: 1px solid var(--c-line); margin: 16px 0; }
 .plist .prow { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px; }
 .p3-det { min-width: 0; min-height: 0; overflow: auto; }
 .p3-tb { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 24px;
-  border-bottom: 1px solid var(--c-line); background: color-mix(in srgb, var(--c-bg) 82%, transparent);
+  border-bottom: 1px solid var(--c-line); background: color-mix(in srgb, var(--c-bg) 96%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
 .p3-tb h2 { margin: 0; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p3-tb .status { margin-left: 0; vertical-align: 0; flex: none; }

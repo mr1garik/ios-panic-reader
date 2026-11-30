@@ -1158,6 +1158,14 @@ def js_api(backend):
     return type("Api", (), {n: make(n) for n in names})()
 
 
+def _window_bg(backend):
+    """Цвет окна до загрузки страницы — как фон выбранной темы (без тёмной вспышки в светлой теме)."""
+    try:
+        return themes.resolve(backend.history.setting("theme", "system"))[1]["bg"]
+    except Exception:
+        return "#f5f5f7"
+
+
 def run(initial_paths=()):
     _ui_log()
     secs = os.environ.get("IOSPR_TEST_EXIT_AFTER")
@@ -1170,7 +1178,7 @@ def run(initial_paths=()):
     w, h, x, y = _window_rect()
     win = webview.create_window(APP_TITLE, url=os.path.join(WEB_DIR, "index.html"), js_api=js_api(backend),
                                 width=w, height=h, x=x, y=y, min_size=(min(900, w), min(600, h)),
-                                background_color="#0b1020", text_select=True)
+                                background_color=_window_bg(backend), text_select=True)
     backend.window = win
 
     def remember():

@@ -206,12 +206,13 @@ function devhead(d) {
   const st = Object.fromEntries(d.stats.map(s => [s.key, s]));
   const sub = d.dev.sub.split(" · ");
   const panics = st.panics ? st.panics.value : "";
-  const line = [sub[0], d.has_dev ? sub[1] : "", panics ? `${panics} ${T.panics.toLowerCase()}` : ""].filter(Boolean).join(" · ");
-  const bat = st.battery ? `<span class="t-${st.battery.level}">${esc(T.battery)} ${esc(st.battery.value)}${st.cycles ? " · " + esc(st.cycles.value) + " " + esc(T.cycles.toLowerCase()) : ""}</span>` : "";
+  const line = [sub[0], d.has_dev ? sub[1] : "", panics ? `${T.panics}: ${panics}` : ""].filter(Boolean).join(" · ");
+  const chip = d.chips.find(c => c.kind === "battery");
+  const bat = st.battery ? `<div class="small t-${st.battery.level}">${esc(T.battery)} ${esc(chip ? chip.text.replace(" · ", ", ") : st.battery.value)}</div>` : "";
   return `<div class="p3-dev">
     <div class="nm">${esc(d.dev.model)}${d.chips[0] ? `<small>${esc(d.chips[0].text.split(" · ").pop())}</small>` : ""}</div>
     <div class="muted">${esc(line)}</div>
-    ${d.dev.imei || bat ? `<div class="muted small">${d.dev.imei ? "IMEI " + esc(d.dev.imei) : ""}${d.dev.imei && bat ? " · " : ""}${bat}</div>` : ""}
+    ${d.dev.imei ? `<div class="muted small">IMEI ${esc(d.dev.imei)}</div>` : ""}${bat}
     ${d.has_dev ? `<div class="state-pill ${d.connected ? "on" : ""}"><span class="dot ${d.connected ? "green" : "gray"}"></span>${esc(d.connected ? T.dev_connected : T.dev_disconnected)}</div>` : ""}
   </div>`;
 }

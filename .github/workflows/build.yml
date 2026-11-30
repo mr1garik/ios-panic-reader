@@ -56,6 +56,42 @@ jobs:
           if (Test-Path "$dir\iOSPanicReader.exe") { Write-Error "программа не удалилась"; exit 1 }
           Write-Host "установка и удаление прошли"
 
+      - name: Интерфейс в Edge на Windows (движок окна программы, шрифты Windows)
+        timeout-minutes: 30
+        shell: pwsh
+        env:
+          PYTHON: python
+          CHANNEL: msedge
+        run: |
+          npm install --no-save playwright@1.63.0
+          node tools/web_smoke.js
+          node tools/web_matrix.js win-screens --langs=ru,en,uk --themes=light --screens=1280x720@1,1366x768@1,1366x768@1.25,1536x864@1.25,1920x1080@1,1920x1080@1.25,1920x1080@1.5,2560x1440@1.5,3840x2160@1.5,3840x2160@2 --zooms=1,1.6
+          node tools/web_matrix.js win-screens --langs=ru --themes=dark --screens=1366x768@1.25,1920x1080@1.25
+
+      - name: Снимок окна программы на Windows
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $demo = python -c "import sys; sys.path[:0]=['app','tools']; import screenshots as S; h,l=S.make_demo_home(); print(l)" | Select-Object -Last 1
+          $env:USERPROFILE = "$env:RUNNER_TEMP\shot-home"; New-Item -ItemType Directory -Force $env:USERPROFILE | Out-Null
+          $env:IOSPR_TEST_EXIT_AFTER = "25"
+          $p = Start-Process dist\iOSPanicReader.exe -ArgumentList "`"$demo`"" -PassThru
+          Start-Sleep -Seconds 15
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force win-screens | Out-Null
+          $bmp.Save("win-screens\_real-window-$($b.Width)x$($b.Height).png")
+          Write-Host "экран $($b.Width)x$($b.Height)"
+          $p.WaitForExit(60000) | Out-Null
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: win-screens
+          path: win-screens
+
       - name: Новый интерфейс открывается (а не запасное окно)
         timeout-minutes: 5
         shell: pwsh
@@ -295,13 +331,13 @@ jobs:
           PYTHON: python
         run: |
           node tools/web_smoke.js
-          node tools/web_matrix.js web-screens --langs=ru --themes=neon
-          node tools/web_matrix.js web-screens --langs=en,uk --themes=neon --screens=1280x720@1,1366x768@1.25,3840x2160@3
-          node tools/web_matrix.js web-screens --langs=ru --themes=light,dark,night,mint,graphite
-          node tools/web_matrix.js web-screens --langs=ru --themes=neon --screens=1280x720@1,1366x768@1.25,1920x1080@1 --zooms=0.8,1.25,1.6
+          # все экраны Windows и Mac × масштаб в программе; основная тема — светлая («как в системе»)
+          node tools/web_matrix.js web-screens --langs=ru --themes=light --zooms=0.8,1,1.25,1.6
+          node tools/web_matrix.js web-screens --langs=en,uk --themes=light --screens=1280x720@1,1366x768@1.25,1920x1080@1.5,3840x2160@3 --zooms=1,1.6
+          node tools/web_matrix.js web-screens --langs=ru --themes=dark,neon,night,mint,graphite
           # движок Safari — так новое окно рисуется на Mac
           BROWSER=webkit node tools/web_smoke.js
-          BROWSER=webkit node tools/web_matrix.js web-screens --langs=ru,en --themes=neon --screens=2880x1800@2,3024x1964@2,1920x1080@1 --zooms=1,1.25,1.6
+          BROWSER=webkit node tools/web_matrix.js web-screens --langs=ru,en --themes=light --screens=2880x1800@2,3024x1964@2,1920x1080@1 --zooms=1,1.25,1.6
       - uses: actions/upload-artifact@v4
         if: always()
         with:
