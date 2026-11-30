@@ -80,8 +80,11 @@ function audit() {
       // видимая часть: прямоугольники строк, обрезанные прокручиваемыми контейнерами
       const clip = []; let q = el.parentElement;
       while (q) { if (getComputedStyle(q).overflowY !== "visible" || getComputedStyle(q).overflowX !== "visible") clip.push(q.getBoundingClientRect()); q = q.parentElement; }
+      // закреплённая полоса с кнопками закрывает прокрученный под неё текст — это не наложение
+      const tbar = el.closest(".p3-det") && !el.closest(".p3-tb") ? document.querySelector(".p3-tb")?.getBoundingClientRect() : null;
       const rects = [...el.getClientRects()].map(r => {
         let L = r.left, T = r.top, R = r.right, B = r.bottom;
+        if (tbar) T = Math.max(T, tbar.bottom);
         for (const c of clip) { L = Math.max(L, c.left); T = Math.max(T, c.top); R = Math.min(R, c.right); B = Math.min(B, c.bottom); }
         return { left: L, top: T, right: R, bottom: B };
       }).filter(r => r.right - r.left > 1 && r.bottom - r.top > 1);
