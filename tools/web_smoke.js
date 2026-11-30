@@ -43,12 +43,9 @@ const PORT = 8899;
   });
   await step("вывод и список деталей", async () => {
     if (!(await pg.textContent(".verdict h1")).trim()) throw new Error("нет вывода");
-    const n = await pg.locator(".prow").count(); if (n < 1 || n > 4) throw new Error("до раскрытия в списке " + n + " строк");
-  });
-  await step("«В норме» раскрывается и сворачивается", async () => {
-    await pg.click("#ok-toggle"); const n = await pg.locator(".prow").count(); if (n < 10) throw new Error("после раскрытия " + n + " строк");
-    await pg.click("#ok-toggle"); const m = await pg.locator(".prow").count(); if (m >= n) throw new Error("не свернулось");
-    await pg.click("#ok-toggle");
+    const n = await pg.locator(".prow").count(); if (n < 10) throw new Error("в списке деталей " + n + " строк");
+    if (!(await pg.locator(".p3-list .p3-dev").isVisible())) throw new Error("нет шапки телефона в средней колонке");
+    if (!(await pg.locator('.p3-tb [data-a="save_pdf"]').isVisible())) throw new Error("нет кнопки PDF в заголовке подробностей");
   });
   await step("выбор детали → подробности", async () => {
     await pg.click(".prow.green >> nth=1"); await pg.waitForTimeout(200);

@@ -139,7 +139,7 @@ async function poll() {
     // подключили телефон: «Доверять», снятие логов, результат — сразу на экран телефона (как в прежнем окне)
     if (p.state !== LAST_STATE) {
       const prev = LAST_STATE; LAST_STATE = p.state;
-      if (prev !== null && p.state === "reading") { STATE.partSel = null; STATE.okOpen = false; }       // новый телефон — сначала главная находка
+      if (prev !== null && p.state === "reading") STATE.partSel = null;       // новый телефон — сначала главная находка
       if (prev !== null && ["trust", "unlock", "reading", "result"].includes(p.state) && VIEW !== "phone") show("phone");
     }
     if (p.v !== LAST_V) { LAST_V = p.v; await render(); }
@@ -168,6 +168,7 @@ async function renderPhone() {
       unlock: ["lock", T.unlock_t, T.unlock_s], reading: [null, T.reading_t, T.reading_s], denied: ["warn", T.denied_t, T.denied_s],
       error: ["warn", T.error_t, d.error], nodriver: ["warn", T.nodriver_t, T.nodriver_s] };
     const [ic, t, s] = map[d.state] || map.wait;
+    el.classList.remove("p3view");
     const err = ["error", "denied", "nodriver"].includes(d.state);
     el.innerHTML = `<div class="hero ${err ? "err" : ""}"><div>
       ${ic ? `<div class="ic">${icon(ic)}</div>` : `<div class="spinner" style="margin:0 auto 22px"></div>`}
@@ -180,57 +181,39 @@ async function renderPhone() {
       </div></div></div>`;
     return bindActions(el);
   }
-  el.innerHTML = devbar(d) + verdict(d) + (d.repair ? repairBanner(d.repair) : "") +
-    `<div class="diag"><div class="card plist">${partList(d.parts)}</div><div class="card pdetail" id="pdetail"></div></div>` +
-    `<div class="below">${d.chart ? chart(d.chart) : ""}${notes(d)}</div>`;
+  // Три колонки, как Почта на Mac: меню | телефон и список деталей | подробности выбранной детали
+  el.classList.add("p3view");
+  el.innerHTML = `<div class="p3">
+    <div class="p3-list">${devhead(d)}<div class="p3-scroll"><div class="plist">${partList(d.parts)}</div>${notes(d)}</div></div>
+    <div class="p3-det" id="pdetail"></div></div>`;
   const sel = d.parts.find(r => r.part === STATE.partSel) || d.parts[0];
   STATE.partSel = sel && sel.part;
-  const bindList = () => {
-    const list = el.querySelector(".plist");
-    list.querySelectorAll(".prow").forEach(r => r.onclick = () => {
-      STATE.partSel = r.dataset.part;
-      list.querySelectorAll(".prow").forEach(x => x.classList.toggle("sel", x === r));
-      $("#pdetail").innerHTML = partDetail(d.parts.find(x => x.part === STATE.partSel), d);
-      bindActions($("#pdetail"));
-    });
-    const t = list.querySelector("#ok-toggle");
-    if (t) t.onclick = () => { STATE.okOpen = !t.classList.contains("open"); list.innerHTML = partList(d.parts); bindList(); };
+  const showDetail = () => {
+    $("#pdetail").innerHTML = partDetail(d.parts.find(x => x.part === STATE.partSel), d);
+    bindActions($("#pdetail"));
   };
-  bindList();
-  $("#pdetail").innerHTML = sel ? partDetail(sel, d) : "";
-  bindActions(el);
+  el.querySelectorAll(".prow").forEach(r => r.onclick = () => {
+    STATE.partSel = r.dataset.part;
+    el.querySelectorAll(".prow").forEach(x => x.classList.toggle("sel", x === r));
+    showDetail();
+  });
+  bindActions(el.querySelector(".p3-list"));
+  if (sel) showDetail();
 }
 
-// Полоса телефона: что за устройство, его состояние и главные действия
-function devbar(d) {
+// Шапка средней колонки: что за телефон и его состояние
+function devhead(d) {
   const st = Object.fromEntries(d.stats.map(s => [s.key, s]));
-  const prop = (v, label, lvl) => v ? `<div class="prop"><b class="${lvl ? "t-" + lvl : ""}">${esc(v)}</b><span>${esc(label)}</span></div>` : "";
   const sub = d.dev.sub.split(" · ");
-  return `<div class="devbar">
-    <div class="name">${esc(d.dev.model)}${d.chips[0] ? `<small>${esc(d.chips[0].text.split(" · ").pop())}</small>` : ""}</div>
-    ${prop(sub[0], d.has_dev ? T.dev_ios : T.dev_source)}
-    ${d.has_dev ? prop(sub[1], T.dev_serial) : ""}
-    ${prop(d.dev.imei, "IMEI")}
-    ${st.battery ? prop(st.battery.value + (st.cycles ? " · " + st.cycles.value : ""), T.battery + (st.cycles ? " · " + T.cycles.toLowerCase() : ""), st.battery.level) : ""}
-    ${d.has_dev ? `<span class="state-pill ${d.connected ? "on" : ""}"><span class="dot ${d.connected ? "green" : "gray"}"></span>${esc(d.connected ? T.dev_connected : T.dev_disconnected)}</span>` : ""}
-    <div class="acts">
-      ${d.has_dev ? `<button class="btn" data-a="mark_repair">${icon("wrench")}${esc(T.mark_repair)}</button>` : ""}
-      <button class="btn primary" data-a="save_pdf">${icon("pdf")}${esc(T.pdf)}</button>
-    </div></div>`;
-}
-
-// Вывод одной фразой — главное, что нужно мастеру
-function verdict(d) {
-  const top = d.parts.find(r => r.level === "red") || d.parts.find(r => r.level === "orange");
-  if (!top || !d.problems.length) {
-    return `<div class="verdict"><div class="lbl t-green">${esc(T.found_none)}</div><h1>${esc(T.phone_ok)}</h1><p>${esc(d.ok_text || "")}</p></div>`;
-  }
-  const red = top.level === "red";
-  const p = top.problem || d.problems[0];
-  const evid = top.n ? T.n_of_total.replace("{0}", top.n).replace("{1}", d.stats.find(s => s.key === "panics")?.value || top.n) : (p.note || "");
-  return `<div class="verdict"><div class="lbl ${red ? "t-red" : "t-orange"}">${esc(red ? T.likely_fault : T.possible_fault)}</div>
-    <h1>${esc(top.name.replace(/\s*\(.*\)$/, ""))}</h1>
-    <p>${esc(evid)}</p></div>`;
+  const panics = st.panics ? st.panics.value : "";
+  const line = [sub[0], d.has_dev ? sub[1] : "", panics ? `${panics} ${T.panics.toLowerCase()}` : ""].filter(Boolean).join(" · ");
+  const bat = st.battery ? `<span class="t-${st.battery.level}">${esc(T.battery)} ${esc(st.battery.value)}${st.cycles ? " · " + esc(st.cycles.value) + " " + esc(T.cycles.toLowerCase()) : ""}</span>` : "";
+  return `<div class="p3-dev">
+    <div class="nm">${esc(d.dev.model)}${d.chips[0] ? `<small>${esc(d.chips[0].text.split(" · ").pop())}</small>` : ""}</div>
+    <div class="muted">${esc(line)}</div>
+    ${d.dev.imei || bat ? `<div class="muted small">${d.dev.imei ? "IMEI " + esc(d.dev.imei) : ""}${d.dev.imei && bat ? " · " : ""}${bat}</div>` : ""}
+    ${d.has_dev ? `<div class="state-pill ${d.connected ? "on" : ""}"><span class="dot ${d.connected ? "green" : "gray"}"></span>${esc(d.connected ? T.dev_connected : T.dev_disconnected)}</div>` : ""}
+  </div>`;
 }
 
 function repairBanner(r) {
@@ -238,46 +221,46 @@ function repairBanner(r) {
     <button class="btn small" data-a="toggle_after_repair" style="margin-left:auto">${esc(r.after ? T.show_all : T.only_after)}</button></div>`;
 }
 
+// Список деталей: сверху со сбоями, ниже исправные — как список писем
 function partList(rows) {
-  // Сначала детали со сбоями; исправные свёрнуты в одну строку, раскрываются по клику
   const bad = rows.filter(r => r.level !== "green"), good = rows.filter(r => r.level === "green");
-  const open = STATE.okOpen === true || !bad.length;
   const row = r => `<div class="prow ${r.level} ${r.part === STATE.partSel ? "sel" : ""}" data-part="${esc(r.part)}">
       <span class="dot ${r.level}"></span>
       <div class="nm"><b>${esc(r.name)}</b>${r.data ? `<span>${esc(r.data)}</span>` : ""}</div>
-      <span class="n">${r.n || "—"}</span>
-      ${r.n ? `<div class="mini"><i style="width:${r.pct}%"></i></div>` : "<span></span>"}</div>`;
-  let h = `<div class="head"><span></span><span>${esc(T.part)}</span><span style="text-align:right">${esc(T.panics)}</span><span>${esc(T.share)}</span></div>` +
-    bad.map(row).join("");
-  if (good.length && bad.length) {
-    h += `<button class="pgroup ${open ? "open" : ""}" id="ok-toggle"><span class="dot green"></span>
-      <span>${esc(T.ok_parts.replace("{0}", good.length))}</span><span class="chev">${open ? "▾" : "▸"}</span></button>`;
-  }
-  if (open) h += good.map(row).join("");
-  return h;
+      <span class="n">${r.n || ""}</span></div>`;
+  return (bad.length ? `<div class="grp">${esc(T.faults_grp)}</div>` + bad.map(row).join("") : "") +
+    `<div class="grp">${esc(T.ok_grp)}</div>` + good.map(row).join("");
 }
 
+// Подробности детали: заголовок с кнопками, вывод, как ведёт себя, почему, что делать, логи
 function partDetail(r, d) {
   if (!r) return "";
   const p = r.problem;
+  const top = d.parts.find(x => x.level === "red") || d.parts.find(x => x.level === "orange");
   const status = { red: T.st_red, orange: T.st_orange, green: T.st_green }[r.level];
-  let h = `<h2>${esc(r.name)}<span class="status ${r.level}">${esc(status)}</span></h2>
-    <div class="meta">${r.n ? esc(T.first_last.replace("{0}", r.n).replace("{1}", r.first).replace("{2}", r.last)) : esc(r.data || T.no_faults)}</div>`;
+  const lbl = r.level === "green" ? (d.problems.length ? T.st_green : T.found_none)
+    : r === top ? (r.level === "red" ? T.likely_fault : T.possible_fault) : status;
+  const lblCls = { red: "t-red", orange: "t-orange", green: "t-green" }[r.level];
+  let h = `<div class="p3-tb"><h2>${esc(r.name)}</h2><span class="status ${r.level}">${esc(status)}</span><span class="sp"></span>
+      ${d.has_dev ? `<button class="btn" data-a="mark_repair">${icon("wrench")}${esc(T.mark_repair)}</button>` : ""}
+      <button class="btn primary" data-a="save_pdf">${icon("pdf")}${esc(T.pdf)}</button></div>
+    <div class="p3-body">${d.repair ? repairBanner(d.repair) : ""}
+    <div class="verdict"><div class="lbl ${lblCls}">${esc(lbl)}</div>
+      <h1>${esc(!d.problems.length && r === d.parts[0] ? T.phone_ok : r.name.replace(/\s*\(.*\)$/, ""))}</h1>
+      <p>${r.n ? esc(T.first_last.replace("{0}", r.n).replace("{1}", r.first).replace("{2}", r.last)) : esc(r.data || (d.problems.length ? T.no_faults : d.ok_text || T.no_faults))}</p></div>`;
   if (p) {
     h += `<div class="split2"><div><div class="cap">${esc(T.how)}</div><div>${esc(p.how)}</div>
         <div class="cap">${esc(T.why)}</div><div>${esc(p.why)}</div></div>
       ${p.board && p.board.zone !== "none" ? where(p.board) : "<div></div>"}</div>
       <div class="cap">${esc(T.fix)}</div>
       <ul class="checklist">${p.fix.map(f => `<li><input type="checkbox"><span>${esc(f)}</span></li>`).join("")}</ul>`;
-  } else if (!r.n) {
-    h += `<p class="muted" style="margin:12px 0 0">${esc(T.no_faults)}</p>`;
   }
   if (r.evidence.length) {
     h += `<div class="cap">${esc(T.evidence)} · ${r.n}</div><div class="evidence">${r.evidence.map(e =>
       `<button data-log="${e.id}"><span>${esc(e.date)}</span><span>${esc(e.text)}</span></button>`).join("")}</div>
       <button class="link" data-part="${esc(r.part)}" style="margin-top:6px">${esc(T.all_part_logs.replace("{0}", r.n))} →</button>`;
   }
-  return h;
+  return h + "</div>";
 }
 
 // Где искать: простой контур телефона и зона (не схема платы конкретной модели)
@@ -294,24 +277,25 @@ function where(b) {
 
 function chart(c) {
   const max = Math.max(1, ...c.days.map(d => d[1]));
-  return `<div class="card"><h2>${esc(c.title)}</h2><div class="chart">${c.days.map(([day, n]) =>
+  return `<div class="chart" title="${esc(c.title)}">${c.days.map(([day, n]) =>
     `<div class="b ${n ? "" : "z"} ${day === c.repair ? "rep" : ""}" style="height:${n ? Math.max(6, n / max * 100) : 2}%" title="${esc(day)}: ${n}">${n ? `<span>${n}</span>` : ""}</div>`).join("")}</div>
-    <div class="chart-axis"><span>${esc(c.days[0][0])}</span><span>${esc(c.days[c.days.length - 1][0])}</span></div></div>`;
+    <div class="chart-axis"><span>${esc(c.days[0][0])}</span><span>${esc(c.days[c.days.length - 1][0])}</span></div>`;
 }
 
-// Прочее: прошлый визит, не связанное с железом, действия с телефоном
+// Под списком деталей: график, прошлый визит, не связанное с железом, действия с телефоном
 function notes(d) {
-  let h = `<div class="card notes">`;
-  if (d.prev) h += `<div class="cap" style="margin-top:0">${esc(T.prev)}</div><p><span class="dot ${d.prev.level}"></span><span>${esc(d.prev.date)} · ${esc(d.prev.text)}${d.prev.battery ? " · " + esc(d.prev.battery) : ""}</span></p>`;
-  if (d.other.length) h += `<div class="cap" ${d.prev ? "" : 'style="margin-top:0"'}>${esc(T.other)}</div>` + d.other.map(([l, t]) => `<p><span class="dot ${l}"></span><span>${esc(t)}</span></p>`).join("");
-  h += `<div class="row" style="margin-top:12px">
+  let h = `<div class="notes">`;
+  if (d.chart) h += `<div class="grp">${esc(d.chart.title)}</div>${chart(d.chart)}`;
+  if (d.prev) h += `<div class="grp">${esc(T.prev)}</div><p><span class="dot ${d.prev.level}"></span><span>${esc(d.prev.date)} · ${esc(d.prev.text)}${d.prev.battery ? " · " + esc(d.prev.battery) : ""}</span></p>`;
+  if (d.other.length) h += `<div class="grp">${esc(T.other)}</div>` + d.other.map(([l, t]) => `<p><span class="dot ${l}"></span><span>${esc(t)}</span></p>`).join("");
+  h += `<div class="acts">
       <button class="btn small" data-view="logs">${esc(T.show_logs)}</button>
       <button class="btn small" data-a="save_txt">${esc(T.txt)}</button>
       ${d.dir ? `<button class="btn small" data-a="open_dir">${icon("folder")}${esc(T.folder)}</button>` : ""}
-      ${d.connected ? `<button class="btn small danger" data-a="erase">${icon("trash")}${esc(T.erase)}</button>` : ""}
       ${INFO.has_device ? `<button class="btn small" data-a="again">${icon("plug")}${esc(T.other_phone)}</button>` : ""}
       <button class="btn small" data-a="open_files">${icon("file")}${esc(T.open_file)}</button>
-      <button class="btn small" data-a="paste">${icon("clip")}${esc(T.paste)}</button></div></div>`;
+      <button class="btn small" data-a="paste">${icon("clip")}${esc(T.paste)}</button>
+      ${d.connected ? `<button class="btn small danger" data-a="erase">${icon("trash")}${esc(T.erase)}</button>` : ""}</div></div>`;
   return h;
 }
 
@@ -322,6 +306,7 @@ function bindActions(el) {
   el.querySelectorAll("button[data-part], .link[data-part]").forEach(b => b.onclick = () => { STATE.part = b.dataset.part; STATE.logSel = null; show("logs"); });
   el.querySelectorAll("[data-log]").forEach(b => b.onclick = () => { STATE.part = null; STATE.logQ = ""; STATE.logSel = +b.dataset.log; STATE.logTab = "explain"; show("logs"); });
 }
+
 async function action(a) {
   if (a === "mark_repair") return repairDialog();
   if (a === "erase") return eraseDialog();
