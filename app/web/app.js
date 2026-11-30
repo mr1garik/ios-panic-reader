@@ -379,8 +379,7 @@ async function renderLogs() {
 async function showLog(id) {
   const d = await api.log_detail(id);
   const box = $("#logs-detail");
-  box.innerHTML = `<div class="tabs"><button class="tab ${STATE.logTab === "explain" ? "on" : ""}" data-t="explain">${esc(T.fix)}</button>
-      <button class="tab ${STATE.logTab === "raw" ? "on" : ""}" data-t="raw">${esc(T.raw)}</button>
+  box.innerHTML = `<div class="tabs"><span class="seg"><button class="tab ${STATE.logTab === "explain" ? "on" : ""}" data-t="explain">${esc(T.fix)}</button><button class="tab ${STATE.logTab === "raw" ? "on" : ""}" data-t="raw">${esc(T.raw)}</button></span>
       <span style="flex:1"></span><button class="btn small" id="add-entry">${icon("pen")}${esc(T.add_entry)}</button>
       <button class="btn small" id="suggest">${esc(T.suggest)}</button></div>
     <div id="log-body"></div>`;
@@ -389,11 +388,22 @@ async function showLog(id) {
   $("#add-entry").onclick = () => entryDialog("log:" + id);
   $("#log-body").innerHTML = STATE.logTab === "raw" ? `<pre class="raw">${highlight(d.raw, d.highlights)}</pre>` : rich(d.parts);
 }
+// «КАК ВЕДЁТ СЕБЯ» → «Как ведёт себя»: заголовки в обычном регистре, как в macOS.
+// Сокращения с цифрами или смешанным регистром (iOS, I2C) не трогаем; в русском/украинском тексте латиницу тоже.
+function sentence(t) {
+  const up = (t.match(/\p{Lu}/gu) || []).length, lo = (t.match(/\p{Ll}/gu) || []).length;
+  if (lo > up / 4) return t;                                   // уже обычный текст
+  const cyr = /[А-ЯЁІЇЄҐ]/.test(t);
+  const low = t.replace(/[\p{L}\p{N}]+/gu, w => /\d/.test(w) || /\p{Ll}/u.test(w) || (cyr && /^[A-Z]+$/.test(w)) ? w : w.toLowerCase());
+  const i = low.search(/\p{L}/u);
+  if (i < 0 || /\p{Lu}/u.test(low.slice(i + 1, low.slice(i).search(/[^\p{L}]|$/u) + i))) return low;   // «iOS …» не превращаем в «IOS»
+  return low.slice(0, i) + low[i].toUpperCase() + low.slice(i + 1);
+}
 function rich(parts) {
   return `<div class="rich">${parts.map(([t, k]) => {
     const s = esc(t.replace(/\n$/, ""));
     if (!s.trim()) return "";
-    if (k === "cap") return `<div class="cap">${s}</div>`;
+    if (k === "cap") return `<div class="cap">${esc(sentence(t.trim()))}</div>`;
     if (k === "h1") return `<div class="h1">${s}</div>`;
     if (k === "mono") return `<div class="mono">${s}</div>`;
     if (k === "small") return `<p class="small muted">${s}</p>`;

@@ -36,7 +36,7 @@ class TestContrast(unittest.TestCase):
                 with self.subTest(theme=name, level=lvl):
                     self.assertGreaterEqual(contrast(p[lvl + "_text"], p[lvl + "_bg"]), 4.5)
             with self.subTest(theme=name, what="кнопка"):
-                self.assertGreaterEqual(contrast(p["on_accent"], p["blue"]), 4.5)
+                self.assertGreaterEqual(contrast(p["on_accent"], p["btn"]), 4.5)
                 self.assertGreaterEqual(contrast(p["tip_fg"], p["tip_bg"]), 4.5)
 
     def test_icons(self):

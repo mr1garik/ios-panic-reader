@@ -175,7 +175,7 @@ class FlatButton(tk.Label):
 
 def button(parent, text, cmd, primary=False, size=11):
     if primary:
-        return FlatButton(parent, text=text, command=cmd, font=font(size, True), bg=C["blue"], fg=C["on_accent"],
+        return FlatButton(parent, text=text, command=cmd, font=font(size, True), bg=C["btn"], fg=C["on_accent"],
                           activebackground=C["accent_hover"], activeforeground=C["on_accent"], padx=px(18), pady=px(9),
                           highlightthickness=0)
     return FlatButton(parent, text=text, command=cmd, font=font(size), bg=C["card"], fg=C["text"],
@@ -432,7 +432,7 @@ class App:
         for cls in ("Text", "Entry", "Listbox"):
             root.option_add(f"*{cls}.background", C["card"])
             root.option_add(f"*{cls}.foreground", C["text"])
-            root.option_add(f"*{cls}.selectBackground", C["blue"])
+            root.option_add(f"*{cls}.selectBackground", C["btn"])
             root.option_add(f"*{cls}.selectForeground", C["on_accent"])
         root.option_add("*Text.insertBackground", C["text"])
         for cls in ("Checkbutton", "Radiobutton"):
@@ -441,11 +441,11 @@ class App:
             root.option_add(f"*{cls}.activeForeground", C["text"])
             root.option_add(f"*{cls}.selectColor", C["card"])
         for k, v in (("background", C["card"]), ("foreground", C["text"]),
-                     ("activeBackground", C["blue"]), ("activeForeground", C["on_accent"])):
+                     ("activeBackground", C["btn"]), ("activeForeground", C["on_accent"])):
             root.option_add(f"*Menu.{k}", v)
         root.option_add("*TCombobox*Listbox.background", C["card"])
         root.option_add("*TCombobox*Listbox.foreground", C["text"])
-        root.option_add("*TCombobox*Listbox.selectBackground", C["blue"])
+        root.option_add("*TCombobox*Listbox.selectBackground", C["btn"])
         root.option_add("*TCombobox*Listbox.selectForeground", C["on_accent"])
         root.option_add("*Toplevel.background", C["card"])
 
@@ -479,7 +479,7 @@ class App:
         rh = font(11).metrics("linespace") + px(12)
         st.configure("Treeview", font=font(11), rowheight=rh, background=C["card"], fieldbackground=C["card"],
                      foreground=C["text"], bordercolor=C["line"], lightcolor=C["card"], darkcolor=C["card"])
-        st.map("Treeview", background=[("selected", C["blue"])], foreground=[("selected", C["on_accent"])])
+        st.map("Treeview", background=[("selected", C["btn"])], foreground=[("selected", C["on_accent"])])
         st.configure("Treeview.Heading", font=font(10, True), padding=(px(6), px(4)), background=C["bar"],
                      foreground=C["muted"], bordercolor=C["line"], lightcolor=C["bar"], darkcolor=C["bar"],
                      relief="flat")
@@ -487,7 +487,7 @@ class App:
         for w in ("TEntry", "TCombobox"):
             st.configure(w, fieldbackground=C["card"], foreground=C["text"], insertcolor=C["text"],
                          bordercolor=C["border"], lightcolor=C["card"], darkcolor=C["card"],
-                         background=C["card"], arrowcolor=C["muted"], selectbackground=C["blue"],
+                         background=C["card"], arrowcolor=C["muted"], selectbackground=C["btn"],
                          selectforeground=C["on_accent"])
         st.map("TEntry", bordercolor=[("focus", C["blue"])])
         st.map("TCombobox", fieldbackground=[("readonly", C["card"])], foreground=[("readonly", C["text"])],
@@ -1045,7 +1045,7 @@ class App:
             # поэтому меню не меняет ширину и кнопки не «прыгают» при переключении
             text = b.cget("text")
             extra = 0 if on else (font(11, True).measure(text) - font(11).measure(text) + 1) // 2
-            b.configure(bg=C["blue"] if on else C["card"], fg=C["on_accent"] if on else C["text"],
+            b.configure(bg=C["btn"] if on else C["card"], fg=C["on_accent"] if on else C["text"],
                         activebackground=C["blue"] if on else C["gray_bg"],
                         activeforeground=C["on_accent"] if on else C["text"], font=font(11, on),
                         padx=px(16) + extra)
@@ -1732,7 +1732,7 @@ class App:
         bar.add(tk.Checkbutton(bar, text=_("Только паники"), variable=self.only_panic, bg=C["bg"], font=font(11),
                                command=self.refresh_logs, activebackground=C["bg"]))
         self.chip_row = tk.Frame(root, bg=C["bg"])
-        self.filter_chip = FlatButton(self.chip_row, text="", font=font(10, True), bg=C["blue"], fg=C["on_accent"],
+        self.filter_chip = FlatButton(self.chip_row, text="", font=font(10, True), bg=C["btn"], fg=C["on_accent"],
                                       activebackground=C["accent_hover"], activeforeground=C["on_accent"], padx=px(12), pady=px(4),
                                       command=self._clear_part_filter)
         bar.add(button(bar, _("Открыть папку…"), self.open_folder, size=10))
@@ -2117,7 +2117,7 @@ class App:
         self.kb_cat = cat
         for c_, b in self.chip_buttons.items():
             on = c_ == cat
-            b.configure(bg=C["blue"] if on else C["card"], fg=C["on_accent"] if on else C["text"],
+            b.configure(bg=C["btn"] if on else C["card"], fg=C["on_accent"] if on else C["text"],
                         activebackground=C["blue"] if on else C["gray_bg"],
                         activeforeground=C["on_accent"] if on else C["text"])
         self._kb_refresh()

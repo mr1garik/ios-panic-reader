@@ -1,7 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- iOS Panic Reader: 16 px — без ножек, крупный «!» (иначе мелочь сливается) -->
-  <rect x="32" y="32" width="960" height="960" rx="200" fill="#1d4ed8"/>
-  <rect x="224" y="224" width="576" height="576" rx="110" fill="#ffffff"/>
-  <path d="M512 330v230" stroke="#dc2626" stroke-width="150" stroke-linecap="round"/>
-  <circle cx="512" cy="690" r="80" fill="#dc2626"/>
+  <!-- iOS Panic Reader: плата с «!» в стиле значков Apple. Windows; 16 px -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b8dff"/><stop offset="1" stop-color="#0a56d6"/></linearGradient>
+    <linearGradient id="chip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6edf8"/></linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a4e"/><stop offset="1" stop-color="#d9180f"/></linearGradient>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#002a73" flood-opacity=".35"/></filter>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="url(#bg)"/>
+  <rect x="203.4" y="203.4" width="617.1" height="617.1" rx="117.9" fill="url(#chip)"/>
+  <rect x="431.6" y="252.1" width="160.7" height="355.7" rx="80.3" fill="url(#mark)"/>
+  <circle cx="512" cy="702.7" r="85.7" fill="#d9180f"/>
 </svg>

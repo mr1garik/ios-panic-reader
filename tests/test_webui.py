@@ -78,4 +78,4 @@ class TestWebFiles(unittest.TestCase):
         self.assertGreaterEqual(len(urls), 12)
         for u in urls:
             self.assertTrue(os.path.getsize(os.path.join(web, u)) > 1000, u)
-        self.assertTrue(os.path.exists(os.path.join(web, "fonts", "OFL-GolosText.txt")))
+        self.assertTrue(os.path.exists(os.path.join(web, "fonts", "OFL-Inter.txt")))

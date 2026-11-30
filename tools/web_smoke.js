@@ -36,7 +36,7 @@ const PORT = 8899;
   // Телефон
   await step("встроенные шрифты загружены", async () => {
     const ok = await pg.evaluate(async () => { await document.fonts.ready;
-      const used = [...document.fonts].some(f => f.family.replace(/"/g, "") === "Golos Text" && f.status === "loaded");
+      const used = (await document.fonts.load('600 13px "Inter"', "Шрифт")).length > 0;   // на Mac основной — системный SF, Inter для Windows
       const mono = (await document.fonts.load('13px "JetBrains Mono"', "0O Шрифт")).length > 0;
       return [used, mono]; });
     if (!ok[0] || !ok[1]) throw new Error("шрифты не загрузились: " + ok);

@@ -1,9 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- iOS Panic Reader: плата с «!». Mac (сетка Apple, тень), упрощённый для 16–32 px -->
-  <defs><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity=".28"/></filter></defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1d4ed8" filter="url(#sh)"/>
-  <rect x="318.9" y="318.9" width="386.2" height="386.2" rx="55.2" fill="#ffffff" stroke="#ffffff" stroke-width="64.4"/>
-  <path d="M424.6 254.5v64.4M424.6 705.1v64.4M254.5 424.6h64.4M705.1 424.6h64.4M599.4 254.5v64.4M599.4 705.1v64.4M254.5 599.4h64.4M705.1 599.4h64.4" stroke="#ffffff" stroke-width="49.7" stroke-linecap="round"/>
-  <path d="M512 410.8v136.6" stroke="#dc2626" stroke-width="80.9" stroke-linecap="round"/>
-  <circle cx="512" cy="618.2" r="42.3" fill="#dc2626"/>
+  <!-- iOS Panic Reader: плата с «!» в стиле значков Apple. Mac: сетка Apple, тень; упрощённый для 24–32 px -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b8dff"/><stop offset="1" stop-color="#0a56d6"/></linearGradient>
+    <linearGradient id="chip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6edf8"/></linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a4e"/><stop offset="1" stop-color="#d9180f"/></linearGradient>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#002a73" flood-opacity=".35"/></filter>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity=".3"/></filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)" filter="url(#sh)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="5.5"/>
+  <g filter="url(#lift)">
+    <path d="M424.6 222.3v82.8M424.6 718.9v82.8M222.3 424.6h82.8M718.9 424.6h82.8M599.4 222.3v82.8M599.4 718.9v82.8M222.3 599.4h82.8M718.9 599.4h82.8" stroke="#eef3fb" stroke-width="49.7" stroke-linecap="round"/>
+    <rect x="286.7" y="286.7" width="450.6" height="450.6" rx="64.4" fill="url(#chip)"/>
+  </g>
+  <rect x="469.7" y="372" width="84.6" height="200.3" rx="42.3" fill="url(#mark)"/>
+  <circle cx="512" cy="625.2" r="44.1" fill="#d9180f"/>
 </svg>
