@@ -35,7 +35,9 @@ const frame = (src, dst) => execFileSync(PY, ["-c",
     const pg = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
     await pg.addInitScript("window.SPLASH_MS = 0");
     await pg.goto(`http://127.0.0.1:${port}/index.html`);
-    await pg.waitForSelector("#app:not([hidden])"); await pg.waitForTimeout(1200);
+    await pg.waitForSelector("#app:not([hidden])");
+    await pg.evaluate(() => fetch("/api/set_setting", { method: "POST", body: JSON.stringify(["theme", "light"]) }));
+    await pg.reload(); await pg.waitForSelector("#app:not([hidden])"); await pg.waitForTimeout(1200);
     const gif = [];
     const snap = async (name, keep = true) => {
       await pg.waitForTimeout(500);
@@ -46,11 +48,11 @@ const frame = (src, dst) => execFileSync(PY, ["-c",
     };
     const go = async v => { await pg.click(`.nav-item[data-view="${v}"]`); await pg.waitForTimeout(400); };
     await snap("4_result");
-    await pg.evaluate(() => { document.querySelector(".prob-row")?.classList.add("open"); });
-    await pg.evaluate(() => document.querySelector("#view-phone .chart")?.scrollIntoView({ block: "center" }));
+    await pg.evaluate(() => document.querySelector(".p3-scroll .chart")?.scrollIntoView({ block: "center" }));
+    await pg.evaluate(() => document.querySelector(".p3-det").scrollTo(0, 1e6));
     await snap("5_result_chart");
-    await pg.evaluate(() => document.querySelector("#view-phone").scrollTo(0, 0));
-    await pg.click("[data-part]"); await pg.waitForTimeout(500);
+    await pg.evaluate(() => { document.querySelector(".p3-scroll").scrollTo(0, 0); document.querySelector(".p3-det").scrollTo(0, 0); });
+    await pg.click("#pdetail .link[data-part]"); await pg.waitForTimeout(500);
     await snap("6_logs");
     await go("parts"); await snap("7_parts");
     await go("history"); await snap("8_history");

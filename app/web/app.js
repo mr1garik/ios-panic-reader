@@ -239,16 +239,18 @@ function partDetail(r, d) {
   const p = r.problem;
   const top = d.parts.find(x => x.level === "red") || d.parts.find(x => x.level === "orange");
   const status = { red: T.st_red, orange: T.st_orange, green: T.st_green }[r.level];
-  const lbl = r.level === "green" ? (d.problems.length ? T.st_green : T.found_none)
-    : r === top ? (r.level === "red" ? T.likely_fault : T.possible_fault) : status;
+  const whole = !d.problems.length && r === d.parts[0];          // нет проблем: первая строка — вывод про весь телефон
+  const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const lbl = whole ? T.found_none : r.level === "green" ? cap1(T.st_green)
+    : r === top ? (r.level === "red" ? T.likely_fault : T.possible_fault) : cap1(status);
   const lblCls = { red: "t-red", orange: "t-orange", green: "t-green" }[r.level];
   let h = `<div class="p3-tb"><h2>${esc(r.name)}</h2><span class="status ${r.level}">${esc(status)}</span><span class="sp"></span>
       ${d.has_dev ? `<button class="btn" data-a="mark_repair">${icon("wrench")}${esc(T.mark_repair)}</button>` : ""}
       <button class="btn primary" data-a="save_pdf">${icon("pdf")}${esc(T.pdf)}</button></div>
     <div class="p3-body">${d.repair ? repairBanner(d.repair) : ""}
     <div class="verdict"><div class="lbl ${lblCls}">${esc(lbl)}</div>
-      <h1>${esc(!d.problems.length && r === d.parts[0] ? T.phone_ok : r.name.replace(/\s*\(.*\)$/, ""))}</h1>
-      <p>${r.n ? esc(T.first_last.replace("{0}", r.n).replace("{1}", r.first).replace("{2}", r.last)) : esc(r.data || (d.problems.length ? T.no_faults : d.ok_text || T.no_faults))}</p></div>`;
+      <h1>${esc(whole ? T.phone_ok : r.name.replace(/\s*\(.*\)$/, ""))}</h1>
+      <p>${r.n ? esc(T.first_last.replace("{0}", r.n).replace("{1}", r.first).replace("{2}", r.last)) : esc(whole ? d.ok_text || T.no_faults : r.data || T.no_faults)}</p></div>`;
   if (p) {
     h += `<div class="split2"><div><div class="cap">${esc(T.how)}</div><div>${esc(p.how)}</div>
         <div class="cap">${esc(T.why)}</div><div>${esc(p.why)}</div></div>

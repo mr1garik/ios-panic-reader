@@ -30,7 +30,7 @@
 |---|---|
 | 🔌 **Pulls the logs for you** | Connect the cable, tap “Trust” on the phone — the app collects every fault log and shows the model, iOS, IMEI, battery wear and cycle count. |
 | 🩺 **Tells you what's broken** | Not “thermalmonitord panic” but “**Charging flex** — the phone can't see the bottom microphone and the barometer”. With how the phone behaves, why, and what to do. |
-| 📊 **Probability and a chart** | “Charging flex 94%” — and why; error groups with counts and panics per day — you can see when the trouble started. |
+| 📊 **All parts at a glance** | Three columns, like Mail on a Mac: faulty parts first with panic counts, then the healthy ones; click a part — what it does, why, a checklist and the supporting logs. Panics per day show when the trouble started. |
 | 🧭 **Where to look on the board** | For every problem — the zone of the phone on a sketch and what to check. The raw log with found lines highlighted. |
 | 🔧 **Before and after repair** | “Mark repair” — from then on only new faults count: “No panics since the repair ✓”. |
 | 🗂 **Phone history** | Every connected phone with visits, repairs and notes. When a customer comes back, you see what happened last time. |
