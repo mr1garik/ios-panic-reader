@@ -25,6 +25,7 @@ jobs:
           python -m pip install -r requirements.txt pyinstaller
 
       - name: Тесты
+        timeout-minutes: 15
         run: python -m unittest discover -s tests -v
 
       - name: Сборка iOSPanicReader.exe
@@ -253,6 +254,7 @@ jobs:
           python -m pip install -r requirements.txt pyinstaller
 
       - name: Тесты
+        timeout-minutes: 15
         run: python -m unittest discover -s tests -v
 
       - name: Сборка iOSPanicReader.app

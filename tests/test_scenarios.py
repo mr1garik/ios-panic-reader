@@ -251,7 +251,8 @@ class TestReports(Base):
         self.assertEqual(head, b"%PDF-")
         self.assertGreater(os.path.getsize(pdf), 3000)
         if shutil.which("pdftotext"):          # дополнительно: текст внутри PDF (если утилита работает)
-            ptxt = subprocess.run(["pdftotext", "-enc", "UTF-8", pdf, "-"], capture_output=True).stdout.decode(
+            ptxt = subprocess.run(["pdftotext", "-enc", "UTF-8", pdf, "-"], capture_output=True,
+                                  stdin=subprocess.DEVNULL, timeout=60).stdout.decode(
                 "utf-8", "replace")
             if ptxt.strip():
                 self.assertIn("iPhone 13", ptxt)
