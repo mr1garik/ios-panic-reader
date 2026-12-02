@@ -142,6 +142,7 @@ async function poll() {
       if (prev !== null && p.state === "reading") STATE.partSel = null;       // новый телефон — сначала главная находка
       if (prev !== null && ["trust", "unlock", "reading", "result"].includes(p.state) && VIEW !== "phone") show("phone");
     }
+    if (p.goto && VIEW !== p.goto) { VIEW = p.goto; show(p.goto); }
     if (p.v !== LAST_V) { LAST_V = p.v; await render(); }
   } catch (e) { /* окно закрывается */ }
   BUSY = false;
@@ -175,6 +176,7 @@ async function renderPhone() {
       <h1>${esc(t)}</h1><p>${esc(s || "")}</p>
       <div class="row" style="justify-content:center">
         ${d.state === "error" ? `<button class="btn primary" data-a="again">${esc(T.again)}</button>` : ""}
+        ${d.state === "nodriver" && INFO.win.on ? `<button class="btn primary" data-a="install_driver">${esc(T.drv_install)}</button>` : ""}
         <button class="btn" data-a="open_files">${icon("file")}${esc(T.open_file)}</button>
         <button class="btn" data-a="open_folder">${icon("folder")}${esc(T.open_folder)}</button>
         <button class="btn" data-a="paste">${icon("clip")}${esc(T.paste)}</button>
@@ -594,6 +596,13 @@ function settingsDialog() {
     <div class="row" style="flex-wrap:nowrap"><input type="text" id="st-ws" style="flex:1" value="${esc(INFO.workshop)}"><button class="btn small" id="st-ws-save">${esc(T.save)}</button></div>
     <div class="cap">${esc(T.s_updates)}</div>
     <label class="chk"><input type="checkbox" id="st-auto" ${INFO.auto_update ? "checked" : ""}> ${esc(T.auto_update)}</label>
+    ${INFO.win.on ? `<div class="cap">${esc(T.s_driver)}</div>
+    <div class="row" id="st-drv"><span class="muted">…</span></div>
+    <div class="cap">${esc(T.s_windows)}</div>
+    ${INFO.win.assoc_ok ? `<label class="chk"><input type="checkbox" id="st-assoc" ${INFO.win.assoc ? "checked" : ""}> ${esc(T.s_assoc)}</label><br>` : ""}
+    ${INFO.win.autostart_ok ? `<label class="chk" style="margin-top:6px"><input type="checkbox" id="st-start" ${INFO.win.autostart ? "checked" : ""}> ${esc(T.s_autostart)}</label><br>` : ""}
+    ${INFO.win.tray_ok ? `<label class="chk" style="margin-top:6px"><input type="checkbox" id="st-tray" ${INFO.win.tray_close ? "checked" : ""}> ${esc(T.s_tray_close)}</label>
+    <div class="muted small" style="margin-top:4px">${esc(T.s_tray_hint)}</div>` : ""}` : ""}
     <hr><div class="cap" style="margin-top:0">${esc(T.s_transfer)}</div>
     <div class="muted small">${esc(T.s_transfer_desc)}</div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="st-logs"> ${esc(T.s_with_logs)}</label>
@@ -608,6 +617,19 @@ function settingsDialog() {
   $("#st-zoom", b).onchange = e => setZoom(+e.target.value);
   $("#st-ws-save", b).onclick = async () => { await api.set_workshop($("#st-ws", b).value); INFO.workshop = $("#st-ws", b).value; toast("ok", T.save + " ✓"); };
   $("#st-auto", b).onchange = e => { INFO.auto_update = e.target.checked; api.set_setting("auto_update", e.target.checked); };
+  if (INFO.win.on) {
+    driverRow($("#st-drv", b));
+    const st = $("#st-start", b), tr = $("#st-tray", b), asc = $("#st-assoc", b);
+    if (asc) asc.onchange = async e => { INFO.win.assoc = e.target.checked; await api.set_setting("assoc", e.target.checked); };
+    if (st) st.onchange = async e => {
+      INFO.win.autostart = e.target.checked; await api.set_setting("autostart", e.target.checked);
+      if (e.target.checked && tr) { tr.checked = true; INFO.win.tray_close = true; }
+    };
+    if (tr) tr.onchange = async e => {
+      INFO.win.tray_close = e.target.checked; await api.set_setting("tray_close", e.target.checked);
+      if (!e.target.checked && st) { st.checked = false; INFO.win.autostart = false; }
+    };
+  }
   $("#st-dir", b).onclick = () => api.open_path(INFO.data_dir);
   $("#st-export", b).onclick = () => api.export_data($("#st-logs", b).checked);
   $("#st-import", b).onclick = async () => {
@@ -617,6 +639,22 @@ function settingsDialog() {
     closeModal(); LAST_V = -1;
     if (r.lang_changed) confirmBox(T.lang, T.restart_q, T.restart, () => api.restart());
   };
+}
+
+// Драйвер Apple: состояние и установка в один клик (Microsoft Store); программа сама увидит драйвер после установки
+async function driverRow(el) {
+  if (!el) return;
+  const d = await api.driver_status();
+  el.innerHTML = d.ok
+    ? `<span class="dot green"></span><span>${esc(T.drv_ok)}</span>`
+    : `<span class="dot red"></span><span class="t-red">${esc(T.drv_missing)}</span>
+       <span style="flex-basis:100%;height:0"></span>
+       <button class="btn primary small" id="drv-inst">${esc(T.drv_install)}</button>
+       <button class="btn small" id="drv-again">${esc(T.drv_check)}</button>
+       <div class="muted small" style="flex-basis:100%">${esc(T.drv_hint)}</div>`;
+  const i = $("#drv-inst", el), a = $("#drv-again", el);
+  if (i) i.onclick = () => api.install_driver();
+  if (a) a.onclick = () => driverRow(el);
 }
 
 // ---------- сообщить об ошибке программы ----------

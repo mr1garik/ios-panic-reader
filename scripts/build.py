@@ -15,7 +15,7 @@ import tempfile
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # корень проекта
 APP = os.path.join(HERE, "app")
 MODULES = ["gui", "webui", "views", "screen", "backup", "core", "device", "knowledge_base", "history", "report_pdf", "updater",
-           "i18n", "themes"]
+           "i18n", "themes", "winint"]
 
 
 def main():
@@ -42,7 +42,8 @@ def main():
            "--add-data", f"{os.path.join(APP, 'web')}{os.pathsep}web",       # новый интерфейс
            "--collect-all", "webview"]
     if sys.platform == "win32":
-        cmd += ["--collect-all", "clr_loader", "--collect-all", "pythonnet", "--hidden-import", "clr"]
+        cmd += ["--collect-all", "clr_loader", "--collect-all", "pythonnet", "--hidden-import", "clr",
+                "--hidden-import", "pystray._win32"]          # значок в трее
     for m in MODULES:
         cmd += ["--hidden-import", m]
     if sys.platform == "win32":

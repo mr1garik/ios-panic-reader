@@ -2414,5 +2414,65 @@
  "Не удалось загрузить файл: {0}": {
   "en": "Could not load the file: {0}",
   "uk": "Не вдалося завантажити файл: {0}"
+ },
+ "Windows": {
+  "en": "Windows",
+  "uk": "Windows"
+ },
+ "Запускать вместе с Windows (в трее)": {
+  "en": "Start with Windows (in the tray)",
+  "uk": "Запускати разом з Windows (у треї)"
+ },
+ "При закрытии окна сворачивать в трей": {
+  "en": "Minimise to the tray when the window is closed",
+  "uk": "Під час закриття вікна згортати в трей"
+ },
+ "Программа ждёт телефон в фоне: подключили iPhone — окно откроется само. Выйти — правой кнопкой по значку в трее.": {
+  "en": "The app waits for a phone in the background: plug in an iPhone and the window opens by itself. To quit, right-click the tray icon.",
+  "uk": "Програма чекає на телефон у фоні: підключили iPhone — вікно відкриється саме. Вийти — правою кнопкою по значку в треї."
+ },
+ "Драйвер Apple": {
+  "en": "Apple driver",
+  "uk": "Драйвер Apple"
+ },
+ "Установлен и работает": {
+  "en": "Installed and running",
+  "uk": "Встановлено й працює"
+ },
+ "Не установлен — без него Windows не видит iPhone": {
+  "en": "Not installed — without it Windows can't see the iPhone",
+  "uk": "Не встановлено — без нього Windows не бачить iPhone"
+ },
+ "Установить Apple Devices": {
+  "en": "Install Apple Devices",
+  "uk": "Встановити Apple Devices"
+ },
+ "Откроется Microsoft Store. После установки программа сама увидит телефон — перезапуск не нужен.": {
+  "en": "Microsoft Store will open. Once it's installed the app will see the phone by itself — no restart needed.",
+  "uk": "Відкриється Microsoft Store. Після встановлення програма сама побачить телефон — перезапуск не потрібен."
+ },
+ "Проверить ещё раз": {
+  "en": "Check again",
+  "uk": "Перевірити ще раз"
+ },
+ "Открыть iOS Panic Reader": {
+  "en": "Open iOS Panic Reader",
+  "uk": "Відкрити iOS Panic Reader"
+ },
+ "Выход": {
+  "en": "Quit",
+  "uk": "Вихід"
+ },
+ "Открыть в iOS Panic Reader": {
+  "en": "Open in iOS Panic Reader",
+  "uk": "Відкрити в iOS Panic Reader"
+ },
+ "Лог iOS": {
+  "en": "iOS log",
+  "uk": "Лог iOS"
+ },
+ "Открывать логи .ips двойным кликом и через меню правой кнопки": {
+  "en": "Open .ips logs with a double-click and from the right-click menu",
+  "uk": "Відкривати логи .ips подвійним кліком і через меню правої кнопки"
  }
 }

@@ -51,10 +51,42 @@ jobs:
           $ver = (Get-Content $out -Raw).Trim()
           if ($ver -ne (Get-Content VERSION -Raw).Trim()) { Write-Error "версия $ver"; exit 1 }
           Write-Host "установлена версия $ver"
+          # .ips двойным кликом и «Открыть в iOS Panic Reader» в меню правой кнопки
+          $cmd = (Get-ItemProperty "HKCU:\Software\Classes\iOSPanicReader.log\shell\open\command")."(default)"
+          if ($cmd -notlike "*$dir\iOSPanicReader.exe*%1*") { Write-Error "нет открытия .ips двойным кликом: $cmd"; exit 1 }
+          if ((Get-ItemProperty "HKCU:\Software\Classes\.ips")."(default)" -ne "iOSPanicReader.log") { Write-Error ".ips не связан"; exit 1 }
+          if (-not (Test-Path "HKCU:\Software\Classes\SystemFileAssociations\.ips\shell\iOSPanicReader\command")) { Write-Error "нет пункта в меню правой кнопки"; exit 1 }
+          if (-not (Test-Path "HKCU:\Software\Classes\Directory\shell\iOSPanicReader\command")) { Write-Error "нет пункта у папок"; exit 1 }
+          Write-Host "открытие .ips и меню правой кнопки прописаны"
+          # автозапуск (как его включают в настройках) — должен убраться при удалении программы
+          New-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "iOSPanicReader" -Value "`"$dir\iOSPanicReader.exe`" --tray" -Force | Out-Null
           $p = Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru -Wait
           Start-Sleep -Seconds 3
           if (Test-Path "$dir\iOSPanicReader.exe") { Write-Error "программа не удалилась"; exit 1 }
-          Write-Host "установка и удаление прошли"
+          if (Test-Path "HKCU:\Software\Classes\iOSPanicReader.log") { Write-Error "после удаления остался тип файла"; exit 1 }
+          if (Test-Path "HKCU:\Software\Classes\Directory\shell\iOSPanicReader") { Write-Error "после удаления остался пункт меню"; exit 1 }
+          if ((Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).iOSPanicReader) { Write-Error "после удаления остался автозапуск"; exit 1 }
+          Write-Host "установка и удаление прошли, реестр чистый"
+
+      - name: Одна копия программы — файл передаётся уже запущенной (двойной клик по .ips)
+        timeout-minutes: 6
+        shell: pwsh
+        run: |
+          $env:IOSPR_UI_REPORT = "$env:RUNNER_TEMP\single.txt"; $env:IOSPR_TEST_EXIT_AFTER = "45"
+          $env:USERPROFILE = "$env:RUNNER_TEMP\single-home"; New-Item -ItemType Directory -Force $env:USERPROFILE | Out-Null
+          $first = Start-Process dist\iOSPanicReader.exe -PassThru
+          for ($i = 0; $i -lt 90 -and -not ((Test-Path $env:IOSPR_UI_REPORT) -and (Get-Content $env:IOSPR_UI_REPORT -Raw) -match "web"); $i++) { Start-Sleep -Seconds 1 }
+          if (-not (Test-Path "$env:USERPROFILE\Documents\iOSPanicReader\instance.json")) { Write-Error "первая копия не стала главной"; exit 1 }
+          $sample = (Resolve-Path tests\samples\panic-full-old-sep.ips).Path
+          $second = Start-Process dist\iOSPanicReader.exe -ArgumentList "`"$sample`"" -PassThru
+          if (-not $second.WaitForExit(30000)) { Stop-Process -Id $second.Id -Force; Write-Error "вторая копия не закрылась — открылось второе окно"; exit 1 }
+          Start-Sleep -Seconds 2
+          $r = Get-Content $env:IOSPR_UI_REPORT -Raw
+          Write-Host "отчёт: $r"
+          if ($r -notmatch "open:1") { Write-Error "первая копия не получила файл"; exit 1 }
+          $first.WaitForExit(120000) | Out-Null
+          if (Test-Path "$env:USERPROFILE\Documents\iOSPanicReader\instance.json") { Write-Error "после выхода остался instance.json"; exit 1 }
+          Write-Host "вторая копия передала файл и закрылась"
 
       - name: Интерфейс в Edge на Windows (движок окна программы, шрифты Windows)
         timeout-minutes: 30

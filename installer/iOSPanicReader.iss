@@ -29,6 +29,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
+ChangesAssociations=yes
 RestartApplications=no
 
 [Languages]
@@ -36,8 +37,20 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "uk"; MessagesFile: "compiler:Languages\Ukrainian.isl"
 
+[CustomMessages]
+en.AssocTask=Open iOS logs (.ips, .panic) in iOS Panic Reader
+ru.AssocTask=Открывать логи iOS (.ips, .panic) в iOS Panic Reader
+uk.AssocTask=Відкривати логи iOS (.ips, .panic) в iOS Panic Reader
+en.OpenWith=Open in iOS Panic Reader
+ru.OpenWith=Открыть в iOS Panic Reader
+uk.OpenWith=Відкрити в iOS Panic Reader
+en.LogType=iOS log
+ru.LogType=Лог iOS
+uk.LogType=Лог iOS
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "assoc"; Description: "{cm:AssocTask}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "..\dist\iOSPanicReader.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -45,6 +58,25 @@ Source: "..\dist\iOSPanicReader.exe"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\iOS Panic Reader"; Filename: "{app}\iOSPanicReader.exe"
 Name: "{autodesktop}\iOS Panic Reader"; Filename: "{app}\iOSPanicReader.exe"; Tasks: desktopicon
+
+[Registry]
+; двойной клик по логу и «Открыть в iOS Panic Reader» в меню правой кнопки (для текущего пользователя)
+Root: HKA; Subkey: "Software\Classes\iOSPanicReader.log"; ValueType: string; ValueName: ""; ValueData: "{cm:LogType}"; Flags: uninsdeletekey; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\iOSPanicReader.log\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\iOSPanicReader.exe,0"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\iOSPanicReader.log\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\iOSPanicReader.exe"" ""%1"""; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.ips"; ValueType: string; ValueName: ""; ValueData: "iOSPanicReader.log"; Flags: uninsdeletevalue; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.ips\OpenWithProgids"; ValueType: string; ValueName: "iOSPanicReader.log"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.panic"; ValueType: string; ValueName: ""; ValueData: "iOSPanicReader.log"; Flags: uninsdeletevalue; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.panic\OpenWithProgids"; ValueType: string; ValueName: "iOSPanicReader.log"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ips\shell\iOSPanicReader"; ValueType: string; ValueName: ""; ValueData: "{cm:OpenWith}"; Flags: uninsdeletekey; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ips\shell\iOSPanicReader"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\iOSPanicReader.exe,0"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.ips\shell\iOSPanicReader\command"; ValueType: string; ValueName: ""; ValueData: """{app}\iOSPanicReader.exe"" ""%1"""; Tasks: assoc
+; папка с логами: правой кнопкой → «Открыть в iOS Panic Reader»
+Root: HKA; Subkey: "Software\Classes\Directory\shell\iOSPanicReader"; ValueType: string; ValueName: ""; ValueData: "{cm:OpenWith}"; Flags: uninsdeletekey; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\Directory\shell\iOSPanicReader"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\iOSPanicReader.exe,0"; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\Directory\shell\iOSPanicReader\command"; ValueType: string; ValueName: ""; ValueData: """{app}\iOSPanicReader.exe"" ""%1"""; Tasks: assoc
+; автозапуск включают в настройках программы; при удалении программы он убирается
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "iOSPanicReader"; Flags: uninsdeletevalue dontcreatekey
 
 [Run]
 Filename: "{app}\iOSPanicReader.exe"; Description: "{cm:LaunchProgram,iOS Panic Reader}"; Flags: nowait postinstall skipifsilent

@@ -78,7 +78,7 @@ def main():
             except OSError:
                 pass
     from gui import run_gui
-    run_gui(args)
+    run_gui([a for a in args if a != "--tray"])
 
 
 if __name__ == "__main__":

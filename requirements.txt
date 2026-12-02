@@ -2,3 +2,4 @@ pymobiledevice3
 reportlab
 certifi
 pywebview>=5.3
+pystray; sys_platform == "win32"

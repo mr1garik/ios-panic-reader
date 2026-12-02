@@ -20,6 +20,7 @@ import core
 import i18n
 import report_pdf
 import themes
+import winint
 import updater
 import views
 from core import APP_TITLE, build_verdict, collect_files, parse_log, parse_pasted, parts_table
@@ -140,7 +141,14 @@ def _ui_strings():
         "dev_ios": _("Система"), "dev_source": _("Из файлов логов"), "dev_serial": _("Серийный номер"),
         "dev_connected": _("Подключён"), "dev_disconnected": _("Отключён"),
         "likely_fault": _("Вероятная неисправность"), "possible_fault": _("Возможная проблема"),
-        "n_of_total": _("{0} из {1} паник"), "share": _("Доля"), "ok_parts": _("В норме: {0}"), "ok_grp": _("В норме"), "faults_grp": _("Неисправности"),
+        "n_of_total": _("{0} из {1} паник"), "share": _("Доля"), "ok_parts": _("В норме: {0}"), "s_windows": _("Windows"), "s_autostart": _("Запускать вместе с Windows (в трее)"),
+        "s_tray_close": _("При закрытии окна сворачивать в трей"),
+        "s_tray_hint": _("Программа ждёт телефон в фоне: подключили iPhone — окно откроется само. Выйти — правой кнопкой по значку в трее."),
+        "s_driver": _("Драйвер Apple"), "drv_ok": _("Установлен и работает"),
+        "drv_missing": _("Не установлен — без него Windows не видит iPhone"), "drv_install": _("Установить Apple Devices"),
+        "drv_hint": _("Откроется Microsoft Store. После установки программа сама увидит телефон — перезапуск не нужен."),
+        "drv_check": _("Проверить ещё раз"),
+        "s_assoc": _("Открывать логи .ips двойным кликом и через меню правой кнопки"), "ok_grp": _("В норме"), "faults_grp": _("Неисправности"),
         "first_last": _("{0} паник · первая {1} · последняя {2}"), "no_faults": _("Сбоев в логах нет"),
         "evidence": _("Подтверждающие логи"), "all_part_logs": _("Все логи этой детали ({0})"),
         "settings": _("Настройки"), "s_look": _("Вид"), "s_updates": _("Обновления"),
@@ -173,6 +181,19 @@ def _highlights(l):
     return sorted(out, key=len, reverse=True)[:30]
 
 
+class _Events(queue.Queue):
+    """Очередь событий телефона; listener(ev) узнаёт о событии сразу, даже когда окно скрыто в трее."""
+    listener = None
+
+    def put(self, item, block=True, timeout=None):
+        super().put(item, block, timeout)
+        if self.listener:
+            try:
+                self.listener(item)
+            except Exception:
+                pass
+
+
 class Backend:
     """Состояние программы и все действия. Методы без «_» вызывает страница."""
 
@@ -185,7 +206,8 @@ class Backend:
         self.phone_state = "nodriver" if not device_support() else "start"
         self.error_text = ""
         self.connected, self.udid_names = set(), {}
-        self.events = queue.Queue()
+        self.events = _Events()
+        self.goto = None                   # открыть раздел на странице (файл открыли из другой копии программы)
         self.notices = []                  # сообщения для страницы (тосты, окна)
         self.version_seen = 0              # растёт при каждом изменении — страница перерисовывается
         self.update_info = None
@@ -267,7 +289,8 @@ class Backend:
                 break
             self._event(ev)
         notices, self.notices = self.notices, []
-        return {"v": self.version_seen, "state": self.phone_state, "notices": notices,
+        goto, self.goto = self.goto, None
+        return {"v": self.version_seen, "state": self.phone_state, "notices": notices, "goto": goto,
                 "update": self.update_progress, "update_info": self.update_info and {
                     "version": self.update_info["version"],
                     "notes": self.update_info["notes"],
@@ -280,6 +303,9 @@ class Backend:
                 self.phone_state, self.error_text = ev[1], ev[2]
             if ev[1] in ("error", "nodriver") and ev[2]:
                 _log_error("device", f"{ev[1]}: {ev[2]}"[:2000])
+        elif kind == "open":             # двойной клик по .ips / «Открыть в iOS Panic Reader» при запущенной программе
+            if self._open(list(ev[1])):
+                self.goto = "phone"
         elif kind == "info":
             self.dev = ev[1]
             self.phone_state = "reading"
@@ -332,6 +358,9 @@ class Backend:
             "palette": pal, "dark": key in themes.DARK_THEMES, "zoom": self.history.setting("zoom", 1.0), "t": _ui_strings(),
             "mod": "⌘" if IS_MAC else "Ctrl", "data_dir": self._data_dir(),
             "auto_update": self.history.setting("auto_update", True), "has_device": bool(self.watcher),
+            "win": {"on": IS_WIN, "autostart_ok": winint.autostart_supported(), "autostart": winint.autostart_enabled(),
+                    "tray_ok": winint.tray_available(), "tray_close": bool(self.history.setting("tray_close", False)),
+                    "assoc_ok": winint.assoc_supported(), "assoc": winint.assoc_enabled()},
             "donate": {"address": DONATE_ADDRESS, "network": DONATE_NETWORK},
             "workshop": self.history.setting("workshop", "") or "",
             "categories": [["Все", _("Все")], ["Симптомы телефона", _("Симптомы")]] +
@@ -823,7 +852,31 @@ class Backend:
         return f
 
     # ------------------------------------------------------------------ настройки
+    def driver_status(self):
+        """Драйвер Apple: установлен и работает? (на Mac встроен в систему)"""
+        return {"win": IS_WIN, "ok": winint.driver_ok()}
+
+    def install_driver(self):
+        """Открыть «Apple Devices» в Microsoft Store. Программа сама увидит драйвер, когда он установится."""
+        return winint.open_driver_store()
+
     def set_setting(self, key, value):
+        if key == "assoc":
+            return winint.set_assoc(bool(value), _("Открыть в iOS Panic Reader"), _("Лог iOS"))
+        if key == "autostart":
+            ok = winint.set_autostart(bool(value))
+            if ok and value and not self.history.setting("tray_close", False):
+                self.history.set_setting("tray_close", True)     # запуск в трей без «свернуть в трей» не имеет смысла
+                if getattr(self, "ensure_tray", None):
+                    self.ensure_tray()
+            return ok
+        if key == "tray_close":
+            self.history.set_setting("tray_close", bool(value))
+            if value and getattr(self, "ensure_tray", None):
+                self.ensure_tray()
+            if not value and winint.autostart_enabled():
+                winint.set_autostart(False)
+            return True
         if key in ("theme", "lang", "zoom", "auto_update", "skip_version"):
             self.history.set_setting(key, value)
             if key == "lang":
@@ -832,6 +885,8 @@ class Backend:
         return False
 
     def restart(self):
+        if getattr(self, "instance", None):
+            self.instance.close()          # новая копия должна стать главной, а не передать сообщение этой
         cmd = [sys.executable] if getattr(sys, "frozen", False) else \
             [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "ios_panic_reader.py")]
         try:
@@ -847,8 +902,12 @@ class Backend:
         return True
 
     def _close(self):
+        """Закрыть программу совсем (обновление, перезапуск) — не прятать в трей."""
         self.history.save()
-        if self.window:
+        quit_app = getattr(self, "quit_app", None)
+        if quit_app:
+            threading.Timer(0.3, quit_app).start()
+        elif self.window:
             threading.Timer(0.3, self.window.destroy).start()
 
     # ------------------------------------------------------------------ обновление (как в 3uTools)
@@ -1191,35 +1250,109 @@ def _window_bg(backend):
         return "#f5f5f7"
 
 
-def run(initial_paths=()):
+def run(args=()):
+    args = list(args)
+    tray_start = winint.TRAY_ARG in args                      # автозапуск с Windows: сразу в трей, без окна
+    paths = [os.path.abspath(a) for a in args if a != winint.TRAY_ARG]
+    # уже запущена? Передать ей файлы и показать её окно, а самой закрыться (две копии не делят телефон)
+    inst = winint.Instance(os.path.dirname(core.logs_root()))
+    if inst.send({"paths": paths, "show": not tray_start}):
+        return
     _ui_log()
     secs = os.environ.get("IOSPR_TEST_EXIT_AFTER")
     if secs:          # автотест: если окно так и не закрылось — выйти в любом случае
         threading.Timer(float(secs) + 90, lambda: os._exit(3)).start()
     import webview
     backend = Backend()
-    if initial_paths:
-        backend.load_paths(list(initial_paths))
+    backend.instance = inst
+    if paths:
+        backend.load_paths(paths)
+    winint.autostart_fix_path()
+    winint.assoc_fix_path(_("Открыть в iOS Panic Reader"), _("Лог iOS"))
     w, h, x, y = _window_rect()
     win = webview.create_window(APP_TITLE, url=os.path.join(WEB_DIR, "index.html"), js_api=js_api(backend),
                                 width=w, height=h, x=x, y=y, min_size=(min(900, w), min(600, h)),
-                                background_color=_window_bg(backend), text_select=True)
+                                background_color=_window_bg(backend), text_select=True, hidden=tray_start)
     backend.window = win
+    ui = {"hidden": tray_start, "quit": False, "tray": None}
+
+    def show_window():
+        try:
+            win.show()
+            win.restore()
+            ui["hidden"] = False
+        except Exception:
+            pass
+
+    def quit_app():
+        ui["quit"] = True
+        try:
+            win.destroy()
+        except Exception:
+            pass
+
+    def ensure_tray():
+        if ui["tray"] is None and winint.tray_available():
+            ui["tray"] = winint.start_tray(os.path.join(WEB_DIR, "icon.png"), APP_TITLE, show_window, quit_app,
+                                           {"open": _("Открыть iOS Panic Reader"), "quit": _("Выход")})
+        return ui["tray"] is not None
+    backend.ensure_tray = ensure_tray
+    backend.quit_app = quit_app
+    if tray_start or backend.history.setting("tray_close", False):
+        ensure_tray()
+
+    # подключили iPhone, пока окно в трее, — показать окно
+    def on_device(ev):
+        if ui["hidden"] and (ev[0] == "info" or (ev[0] == "state" and ev[1] in ("trust", "unlock"))):
+            show_window()
+    backend.events.listener = on_device
+    # сообщение от второй копии: открыть файлы и показать окно
+    def on_message(msg):
+        paths = [p for p in msg.get("paths") or [] if isinstance(p, str)]
+        if paths:
+            backend.events.put(("open", paths))
+        if msg.get("show", True):
+            show_window()
+        report = os.environ.get("IOSPR_UI_REPORT")     # автотест: первая копия получила файлы от второй
+        if report:
+            try:
+                with open(report, "a", encoding="utf-8") as f:
+                    f.write(f"\nopen:{len(paths)}")
+            except OSError:
+                pass
+    inst.serve(on_message)
 
     def remember():
         try:
             backend.history.set_setting("window_web", {"w": win.width, "h": win.height, "x": win.x, "y": win.y})
         except Exception:
             pass
-    win.events.closing += remember
+
+    def on_closing():
+        remember()
+        # «Сворачивать в трей при закрытии»: крестик прячет окно, программа продолжает ждать телефон
+        if not ui["quit"] and backend.history.setting("tray_close", False) and ensure_tray():
+            win.hide()
+            ui["hidden"] = True
+            return False
+        return True
+    win.events.closing += on_closing
     # для автотестов: отметка «открылся новый интерфейс» — когда страница действительно загрузилась
     fired = []
 
     def on_loaded():
         if not fired:
             fired.append(1)
-            _test_hooks("web", lambda: win.destroy())
+            _test_hooks("web", quit_app)
     win.events.loaded += on_loaded
     if backend.history.setting("auto_update", True):
         threading.Timer(3.0, lambda: backend.check_updates(manual=False)).start()
-    webview.start(gui="edgechromium" if IS_WIN else None, debug=bool(os.environ.get("IOSPR_WEBDEBUG")))
+    try:
+        webview.start(gui="edgechromium" if IS_WIN else None, debug=bool(os.environ.get("IOSPR_WEBDEBUG")))
+    finally:
+        inst.close()
+        if ui["tray"] is not None:
+            try:
+                ui["tray"].stop()
+            except Exception:
+                pass

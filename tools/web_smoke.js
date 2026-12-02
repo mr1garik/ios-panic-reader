@@ -152,9 +152,11 @@ const PORT = 8899;
   const UNKNOWN = "panic(cpu 2 caller 0xfffffff012345678): ZZTestDriver: rail 0x1f stuck at 42 mV";
   await step("своё описание: создать из лога", async () => {
     await pg.click('.nav-item[data-view="phone"]'); await pg.click('[data-a="paste"]'); await pg.fill("#p-text", UNKNOWN); await pg.click("#m-ok");
-    await pg.click('.nav-item[data-view="logs"]'); await pg.fill("#logs-q", "ZZTest"); await pg.waitForTimeout(400);
-    const items = await pg.$$("#logs-list .item"); if (!items.length) throw new Error("вставленная паника не нашлась в логах");
-    await items[0].click(); await pg.click("#add-entry"); await pg.waitForSelector("#e-pattern");
+    await pg.click('.nav-item[data-view="logs"]'); await pg.fill("#logs-q", "ZZTest");
+    // список перерисовывается после поиска — нажимаем на актуальную строку (локатор), а не на сохранённую ссылку
+    if (!(await pg.waitForSelector("#logs-list .item", { timeout: 8000 }).catch(() => null))) throw new Error("вставленная паника не нашлась в логах");
+    await pg.waitForTimeout(400);
+    await pg.locator("#logs-list .item").first().click(); await pg.click("#add-entry"); await pg.waitForSelector("#e-pattern");
     if (!(await pg.inputValue("#e-pattern")).includes("ZZTestDriver")) throw new Error("текст из лога не подставился");
     await pg.fill("#e-title", "Тестовая поломка ZZ"); await pg.selectOption("#e-part", "charge_flex");
     await pg.fill("#e-fix", "Заменить тестовый шлейф"); await pg.click("#m-ok"); await pg.waitForTimeout(800);
@@ -162,8 +164,9 @@ const PORT = 8899;
     const t = await pg.textContent("#logs-list"); if (!t.includes("Шлейф")) throw new Error("после описания паника не распозналась: " + t.slice(0, 120));
   });
   await step("своё описание: видно в поиске, изменить и удалить", async () => {
-    await pg.click('.nav-item[data-view="kb"]'); await pg.fill("#kb-q", "Тестовая поломка"); await pg.waitForTimeout(700);
-    await pg.click("#kb-list .item"); await pg.waitForSelector("#kb-del");
+    await pg.click('.nav-item[data-view="kb"]'); await pg.fill("#kb-q", "Тестовая поломка");
+    await pg.waitForSelector('#kb-list .item:has-text("Тестовая поломка")');      // ждём результат поиска, а не таймер
+    await pg.click('#kb-list .item:has-text("Тестовая поломка")'); await pg.waitForSelector("#kb-del");
     await pg.click("#kb-edit"); await pg.fill("#e-fix", "Заменить шлейф (проверено)"); await pg.click("#m-ok"); await pg.waitForTimeout(700);
     if (!(await pg.textContent("#kb-detail")).includes("проверено")) throw new Error("правка не сохранилась");
     await pg.click("#kb-del"); await pg.click("#m-ok"); await pg.waitForTimeout(600);
