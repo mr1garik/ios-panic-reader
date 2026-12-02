@@ -40,13 +40,13 @@ class TestInstance(unittest.TestCase):
         srv = socket.socket()
         srv.bind(("127.0.0.1", 0))
         srv.listen(1)                                   # «чужая» программа на порту: молчит
-        with open(os.path.join(self.dir, "instance.json"), "w") as f:
+        with open(os.path.join(self.dir, "instance.json"), "w", encoding="utf-8") as f:
             json.dump({"port": srv.getsockname()[1], "key": "00" * 32, "pid": 1}, f)
         try:
             self.assertFalse(winint.Instance(self.dir).send({"show": True}))
         finally:
             srv.close()
-        with open(os.path.join(self.dir, "instance.json"), "w") as f:
+        with open(os.path.join(self.dir, "instance.json"), "w", encoding="utf-8") as f:
             f.write("мусор")
         self.assertFalse(winint.Instance(self.dir).send({"show": True}))
 

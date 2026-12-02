@@ -283,8 +283,9 @@ class Instance:
             if sock:
                 sock.close()
             with open(self.file, encoding="utf-8") as f:
-                if json.load(f).get("pid") == os.getpid():
-                    os.remove(self.file)
+                mine = json.load(f).get("pid") == os.getpid()
+            if mine:                       # удалять после закрытия: на Windows открытый файл не удаляется
+                os.remove(self.file)
         except Exception:
             pass
 
