@@ -153,6 +153,37 @@ class TestRepairCycle(Base):
         self.assertFalse(b.erase_phone(), "без телефона стирать нечего")
 
 
+class TestOpenFilesWithPhone(Base):
+    def test_other_phone_logs_are_not_mixed_in(self):
+        """Подключён телефон, мастер открывает логи ДРУГОГО телефона (прислали почтой):
+        они показываются отдельно, а не приписываются подключённому телефону."""
+        now = datetime.now()
+        panic_file(self.logs_dir, now - timedelta(hours=1))
+        b = self.backend()
+        b.events.put(("pulled", self.dev()))
+        b.poll()
+        self.assertTrue(b.phone()["has_dev"])
+        n_mine = len(b.logs)
+        other = os.path.join(self.home, "client-mail")
+        os.makedirs(other)
+        panic_file(other, now - timedelta(hours=2), sensors="tg0b")
+        self.assertTrue(b.load_paths([other]))
+        self.assertFalse(b.phone()["has_dev"], "чужие логи приписаны подключённому телефону")
+        self.assertEqual(len(b.logs), 1)
+        self.assertGreater(n_mine, 0)
+
+    def test_own_folder_adds_to_phone(self):
+        now = datetime.now()
+        panic_file(self.logs_dir, now - timedelta(hours=1))
+        b = self.backend()
+        b.events.put(("pulled", self.dev()))
+        b.poll()
+        panic_file(self.logs_dir, now - timedelta(minutes=5), name="panic-full-extra.ips")
+        self.assertTrue(b.load_paths([os.path.join(self.logs_dir, "panic-full-extra.ips")]))
+        self.assertTrue(b.phone()["has_dev"])
+        self.assertEqual(len(b.logs), 2)
+
+
 class TestBadFiles(Base):
     def test_broken_files_do_not_break_anything(self):
         d = self.logs_dir
@@ -380,6 +411,32 @@ class TestTransfer(Base):
         self.assertFalse(os.path.exists(os.path.join(data, "escape.txt")))
         self.assertFalse(os.path.exists(os.path.join(self.home, "escape.txt")))
         self.assertTrue(os.path.isfile(os.path.join(self.core.logs_root(), "ok phone", "panic-full-ok.ips")))
+
+    def test_save_into_logs_folder_and_damaged_file(self):
+        """Файл переноса с логами сохраняют прямо в папку логов — архив не пакует сам себя;
+        повреждённый архив — понятное сообщение, а не ошибка программы."""
+        import zipfile
+        panic_file(self.logs_dir, datetime.now())
+        b = self.backend()
+        dst = os.path.join(self.core.logs_root(), "перенос.zip")
+        r = b.export_data(True, dst)
+        self.assertEqual(r["logs"], 1)
+        with zipfile.ZipFile(dst) as z:
+            self.assertFalse(any("перенос" in n for n in z.namelist()))
+        self.assertFalse(os.path.exists(dst + ".tmp"))
+        # повреждённое содержимое внутри архива
+        broken = os.path.join(self.home, "broken.zip")
+        raw = open(dst, "rb").read()
+        i = raw.find(b"history.json") + 200
+        open(broken, "wb").write(raw[:i] + bytes(64) + raw[i + 64:])
+        self.assertIsNone(b.import_data(broken))
+        self.assertTrue(any(n["kind"] == "error" for n in b.poll()["notices"]))
+
+    def test_two_own_entries_in_one_second(self):
+        a = self.core.save_user_entry({"title": "первое", "pattern_text": "aaa"})
+        c = self.core.save_user_entry({"title": "второе", "pattern_text": "bbb"})
+        self.assertNotEqual(a, c)
+        self.assertEqual({e["title"] for e in self.core._user_entries()} >= {"первое", "второе"}, True)
 
 
 if __name__ == "__main__":

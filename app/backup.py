@@ -24,8 +24,24 @@ def export_backup(path, include_logs=False, version=""):
     h = History()
     settings = {k: v for k, v in h.data["settings"].items() if k in PORTABLE_SETTINGS}
     user_kb = core._user_entries()
-    n_logs = 0
     tmp = path + ".tmp"
+    try:
+        _write_backup(tmp, path, h, settings, user_kb, include_logs, version)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+    os.replace(tmp, path)
+    n_logs = sum(1 for _ in _logs_in(path))
+    return {"phones": len(h.phones), "entries": len(user_kb), "logs": n_logs, "settings": len(settings)}
+
+
+def _logs_in(path):
+    with zipfile.ZipFile(path) as z:
+        return [n for n in z.namelist() if n.startswith("Logs/") and not n.endswith("/")]
+
+
+def _write_backup(tmp, path, h, settings, user_kb, include_logs, version):
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("manifest.json", json.dumps({"format": FORMAT, "version": version,
                                                 "created": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -35,14 +51,14 @@ def export_backup(path, include_logs=False, version=""):
         z.writestr("user_kb.json", json.dumps(user_kb, ensure_ascii=False, indent=1))
         if include_logs:
             root = core.logs_root()
+            skip = {os.path.normcase(os.path.abspath(x)) for x in (path, tmp)}   # сам архив, если его сохраняют в папку логов
             for folder, _dirs, files in os.walk(root):
                 for fn in files:
                     full = os.path.join(folder, fn)
+                    if os.path.normcase(os.path.abspath(full)) in skip:
+                        continue
                     rel = os.path.relpath(full, root).replace(os.sep, "/")
                     z.write(full, "Logs/" + rel)
-                    n_logs += 1
-    os.replace(tmp, path)
-    return {"phones": len(h.phones), "entries": len(user_kb), "logs": n_logs, "settings": len(settings)}
 
 
 def _safe_log_path(name):
@@ -64,12 +80,23 @@ def _merge_list(local, incoming, key="date"):
 
 
 def import_backup(path):
-    """Загрузить файл переноса. Возвращает сводку; ValueError — если это не файл переноса."""
+    """Загрузить файл переноса. Возвращает сводку; ValueError — если это не файл переноса или он повреждён."""
+    import zlib
+    try:
+        return _import_backup(path)
+    except (zipfile.BadZipFile, zlib.error, EOFError, UnicodeDecodeError) as e:
+        raise ValueError(f"{e.__class__.__name__}: {e}")
+
+
+def _import_backup(path):
     try:
         z = zipfile.ZipFile(path)
     except (zipfile.BadZipFile, OSError) as e:
         raise ValueError(str(e))
     with z:
+        bad = z.testzip()                      # проверка целостности: повреждённый архив не загружаем вполовину
+        if bad:
+            raise ValueError("damaged: " + bad)
         names = set(z.namelist())
         try:
             manifest = json.loads(z.read("manifest.json"))

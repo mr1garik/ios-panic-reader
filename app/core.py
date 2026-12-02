@@ -137,7 +137,7 @@ def save_user_entry(entry):
     clean = {k: v for k, v in entry.items() if k in ("id", "cat", "title", "patterns", "node", "symptoms", "cause",
                                                       "fix", "models", "ios", "part", "pattern_text")}
     if not clean.get("id"):
-        clean["id"] = "user_" + datetime.now().strftime("%Y%m%d%H%M%S")
+        clean["id"] = "user_" + datetime.now().strftime("%Y%m%d%H%M%S%f")   # с микросекундами: два описания в одну секунду не затирают друг друга
     items.insert(0, clean)
     write_json_atomic(user_kb_path(), items)
     KB[:] = [e for e in KB if e.get("id") != clean["id"]]

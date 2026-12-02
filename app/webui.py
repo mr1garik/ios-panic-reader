@@ -694,7 +694,23 @@ class Backend:
         """Открыть файлы/папки по путям (перетаскивание, тесты)."""
         return self._open(paths)
 
+    def _inside_dev_dir(self, paths):
+        """Все открываемые файлы лежат в папке подключённого телефона (значит, это его логи)."""
+        folder = (self.dev or {}).get("dir")
+        if not folder:
+            return False
+        root = os.path.normcase(os.path.abspath(folder))
+        return all(os.path.normcase(os.path.abspath(p)) == root or
+                   os.path.normcase(os.path.abspath(p)).startswith(root + os.sep) for p in paths)
+
     def _open(self, paths):
+        # Логи из другой папки — другой телефон: показываем их отдельно, не смешивая с подключённым
+        # (иначе вывод и PDF для клиента собрались бы из логов двух телефонов под одним серийным номером).
+        if self.dev and not self._inside_dev_dir(paths) and any(collect_files(paths)):
+            self.dev, self.prev_visit, self.archive = None, None, None
+            self.logs.clear()
+            self.known.clear()
+            self.after_repair = True
         new = self._load(paths)
         if not new:
             self._notice("info", _("Новых логов не найдено."))
@@ -919,7 +935,12 @@ class Backend:
         if not path.lower().endswith(".zip"):
             path += ".zip"
         self.history.save()
-        s = backup.export_backup(path, bool(include_logs), updater.current_version())
+        try:
+            s = backup.export_backup(path, bool(include_logs), updater.current_version())
+        except OSError as e:
+            _log_error("export", f"{e.__class__.__name__}: {e}")
+            self._notice("error", _("Не удалось сохранить файл: {0}", e))
+            return None
         self._notice("ok", _("Сохранено в файл: {0}", path) + "\n" +
                      _("Телефонов: {0}, своих описаний: {1}, логов: {2}.", s["phones"], s["entries"], s["logs"]))
         return {"path": path, **s}
@@ -937,6 +958,10 @@ class Backend:
             s = backup.import_backup(path)
         except ValueError:
             self._notice("error", _("Это не файл переноса iOS Panic Reader."))
+            return None
+        except OSError as e:
+            _log_error("import", f"{e.__class__.__name__}: {e}")
+            self._notice("error", _("Не удалось загрузить файл: {0}", e))
             return None
         self.history = History()                # перечитать с диска
         self._reanalyze()
