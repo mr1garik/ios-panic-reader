@@ -116,8 +116,11 @@ function audit() {
         const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
         const pg = await ctx.newPage();
         const errs = [];
-        pg.on("pageerror", e => errs.push("JS: " + e.message));
-        pg.on("console", m => { if (m.type() === "error") errs.push("console: " + m.text()); });
+        // WebKit сообщает «access control checks», когда обрывает запрос тестового сервера при перезагрузке
+        // страницы. В программе этого запроса нет (окно говорит с программой напрямую) — это не ошибка интерфейса.
+        const aborted = msg => /\/api\/\w+ due to access control checks/.test(msg);
+        pg.on("pageerror", e => { if (!aborted(e.message)) errs.push("JS: " + e.message); });
+        pg.on("console", m => { if (m.type() === "error" && !aborted(m.text())) errs.push("console: " + m.text()); });
         await pg.addInitScript("window.SPLASH_MS = 0");
         await pg.goto(url);
         await pg.waitForSelector("#app:not([hidden])");

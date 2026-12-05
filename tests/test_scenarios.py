@@ -437,6 +437,14 @@ class TestTransfer(Base):
         a = self.core.save_user_entry({"title": "первое", "pattern_text": "aaa"})
         c = self.core.save_user_entry({"title": "второе", "pattern_text": "bbb"})
         self.assertNotEqual(a, c)
+        # часы Windows могут дважды выдать одно и то же время до микросекунды — номер всё равно новый
+        from unittest import mock
+        frozen = self.core.datetime.now()
+        with mock.patch.object(self.core, "datetime", mock.Mock(now=mock.Mock(return_value=frozen))):
+            d = self.core.save_user_entry({"title": "третье", "pattern_text": "ccc"})
+            e = self.core.save_user_entry({"title": "четвёртое", "pattern_text": "ddd"})
+        self.assertEqual(len({a, c, d, e}), 4)
+        self.assertGreaterEqual({x["title"] for x in self.core._user_entries()}, {"первое", "второе", "третье", "четвёртое"})
         self.assertEqual({e["title"] for e in self.core._user_entries()} >= {"первое", "второе"}, True)
 
 
