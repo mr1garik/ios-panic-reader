@@ -139,7 +139,7 @@ def _ui_strings():
         "save_local": _("Сохранить у себя"), "send_base": _("Сохранить и отправить в общую базу"),
         "delete": _("Удалить"), "no_part": _("— не указано —"),
         "dev_ios": _("Система"), "dev_source": _("Из файлов логов"), "dev_serial": _("Серийный номер"),
-        "dev_connected": _("Подключён"), "dev_disconnected": _("Отключён"),
+        "dev_connected": _("Подключён"), "dev_disconnected": _("Отключён"), "no_device": _("Нет устройства"), "version_n": _("версия {0}"),
         "likely_fault": _("Вероятная неисправность"), "possible_fault": _("Возможная проблема"),
         "n_of_total": _("{0} из {1} паник"), "share": _("Доля"), "ok_parts": _("В норме: {0}"), "s_windows": _("Windows"), "s_autostart": _("Запускать вместе с Windows (в трее)"),
         "s_tray_close": _("При закрытии окна сворачивать в трей"),
@@ -290,11 +290,19 @@ class Backend:
             self._event(ev)
         notices, self.notices = self.notices, []
         goto, self.goto = self.goto, None
-        return {"v": self.version_seen, "state": self.phone_state, "notices": notices, "goto": goto,
+        return {"v": self.version_seen, "state": self.phone_state, "notices": notices, "goto": goto, "conn": self._conn_label(),
                 "update": self.update_progress, "update_info": self.update_info and {
                     "version": self.update_info["version"],
                     "notes": self.update_info["notes"],
                     "can_self": bool(updater.can_self_update() and self.update_info["asset"])}}
+
+    def _conn_label(self):
+        """Подпись внизу меню: какой iPhone сейчас подключён кабелем ("" — нет устройства)."""
+        if not (self.watcher and self.connected):
+            return ""
+        u = self.dev.get("udid") if self.dev and self.dev.get("udid") in self.connected else sorted(self.connected)[0]
+        names = [self.udid_names.get(x) or "iPhone" for x in [u] + sorted(self.connected - {u})]
+        return names[0] + (f" +{len(names) - 1}" if len(names) > 1 else "")
 
     def _event(self, ev):
         kind = ev[0]

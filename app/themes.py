@@ -4,7 +4,8 @@
 Ключи палитры:
   bg, card, bar, line, border  — фон окна, карточек, строки состояния, разделители, рамки
   text, head, muted            — текст обычный, заголовки, второстепенный
-  blue, accent_hover, blue_bg  — акцент (ссылки, значки, выбранное), заливка при наведении, светлый фон акцента
+  accent                       — фирменный цвет: переключатели, значки, рамка фокуса
+  blue, accent_hover, blue_bg  — цвет акцента для текста (ссылки, выбранное), заливка при наведении, светлый фон акцента
   btn                          — заливка главной кнопки и выбранной строки (если нет — как blue)
   on_accent, link_hover        — текст на акценте, ссылка при наведении
   red/orange/green(_text/_bg)  — уровни: проблема, подозрение, в порядке
@@ -15,61 +16,54 @@
 import subprocess
 import sys
 
-# Светлая и тёмная — палитра macOS (как в «Системных настройках» и Finder), подобрана под контраст WCAG
+# Светлая и тёмная — тёплая палитра как в iActivator (бежевое окно, белые карточки, оранжевый акцент),
+# подобрана под контраст WCAG: текст и кнопки читаются не хуже 4.5:1.
 _LIGHT = dict(
-    bg="#f5f5f7", card="#ffffff", bar="#f0f0f3", line="#e5e5ea", border="#d2d2d7",
-    text="#1d1d1f", head="#1d1d1f", muted="#636366",
-    blue="#0066cc", btn="#0068d6", accent_hover="#0058b8", blue_bg="#e8f1fc", on_accent="#ffffff", link_hover="#004f9e",
-    red="#e8342b", red_text="#c4000f", red_bg="#fdeeee",
-    orange="#d97000", orange_text="#a34700", orange_bg="#fff3e6",
-    green="#2a9d4b", green_text="#1a7032", green_bg="#e9f7ee",
-    gray="#8e8e93", gray_bg="#ebebef", stripe="#fafafc", tip_bg="#1d1d1f", tip_fg="#ffffff",
+    bg="#f6f4f1", card="#ffffff", bar="#efeae3", line="#ece6de", border="#e0d8ce",
+    text="#211c18", head="#211c18", muted="#72675e",
+    accent="#e06231", blue="#ad4a20", btn="#c4501e", accent_hover="#ad451a", blue_bg="#fcefe8", on_accent="#ffffff",
+    link_hover="#8a3815",
+    red="#d9382c", red_text="#c4000f", red_bg="#fdeeec",
+    orange="#d97000", orange_text="#a34700", orange_bg="#fdf1e4",
+    green="#1a8f4c", green_text="#1a7032", green_bg="#eaf6ee",
+    gray="#8c8178", gray_bg="#f3efe9", stripe="#faf8f5", tip_bg="#211c18", tip_fg="#ffffff",
 )
 
 _DARK = dict(
-    bg="#1e1e1e", card="#2c2c2e", bar="#262628", line="#3a3a3c", border="#48484a",
-    text="#f5f5f7", head="#ffffff", muted="#a8a8ad",
-    blue="#4da3ff", btn="#0a68c8", accent_hover="#0a5bb0", blue_bg="#1c2d44", on_accent="#ffffff", link_hover="#9ccaff",
-    red="#ff453a", red_text="#ff7b73", red_bg="#3a1f1e",
-    orange="#ff9f0a", orange_text="#ffb340", orange_bg="#3a2c14",
-    green="#30d158", green_text="#30d158", green_bg="#173a22",
-    gray="#8e8e93", gray_bg="#363638", stripe="#313133", tip_bg="#f5f5f7", tip_fg="#1d1d1f",
-)
-
-_NEON = dict(
-    bg="#0a0f24", card="#121a38", bar="#0d1430", line="#232d5c", border="#34407e",
-    text="#e6e9ff", head="#ffffff", muted="#a3acd6",
-    blue="#5b8cff", accent_hover="#7aa2ff", blue_bg="#17224d", on_accent="#0a0f24", link_hover="#a9c1ff",
-    red="#ff5d7a", red_text="#ff8fa3", red_bg="#2a1330",
-    orange="#ffa94d", orange_text="#ffc078", orange_bg="#2a2015",
-    green="#3ddc97", green_text="#6ee7b7", green_bg="#0f2a24",
-    gray="#7c86b8", gray_bg="#1a2247", stripe="#141c3e", tip_bg="#e6e9ff", tip_fg="#0a0f24",
-    accent2="#b56bff",
+    bg="#1a1613", card="#26211d", bar="#221d19", line="#352e28", border="#4a4038",
+    text="#f3eee9", head="#ffffff", muted="#a69b90",
+    accent="#f4784a", blue="#f98a5e", btn="#c4501e", accent_hover="#d65d28", blue_bg="#3a2519", on_accent="#ffffff",
+    link_hover="#ffb08f",
+    red="#ff6b5e", red_text="#ff7b73", red_bg="#3d201b",
+    orange="#ff9f0a", orange_text="#ffb340", orange_bg="#3a2b16",
+    green="#30d158", green_text="#30d158", green_bg="#1d3422",
+    gray="#9a8f85", gray_bg="#2e2823", stripe="#2a241f", tip_bg="#f3eee9", tip_fg="#1a1613",
 )
 
 THEMES = {
-    "neon": dict(_NEON),
     "light": dict(_LIGHT),
     "dark": dict(_DARK),
-    "night": dict(_DARK, bg="#0b1220", card="#111a2e", bar="#0d1526", line="#1e2a44", border="#2b3a5c",
-                  muted="#94a3b8", blue="#60a5fa", btn="#60a5fa", accent_hover="#3b82f6", blue_bg="#14244a",
+    "night": dict(_DARK, text="#e5e7eb", gray="#8e8e93", red_bg="#3a1f1e", orange_bg="#3a2c14", green_bg="#173a22", bg="#0b1220", card="#111a2e", bar="#0d1526", line="#1e2a44", border="#2b3a5c",
+                  muted="#94a3b8", accent="#60a5fa", blue="#60a5fa", btn="#60a5fa", accent_hover="#3b82f6", blue_bg="#14244a",
                   on_accent="#0b1220", link_hover="#bfdbfe", gray_bg="#18233b", stripe="#14203a"),
-    "mint": dict(_LIGHT, bg="#eef5f3", bar="#f5faf8", line="#dce9e5", border="#c4d8d2",
-                 blue="#0f766e", btn="#0f766e", accent_hover="#115e59", blue_bg="#ecfdf9", link_hover="#134e4a",
+    "mint": dict(_LIGHT, bg="#eef5f3", bar="#e2eeea", line="#d6e5e0", border="#c4d8d2", text="#1f2937", head="#1f2937",
+                 muted="#5b6b67", gray="#7c8b87", red_bg="#fdeeee", orange_bg="#fff3e6", green_bg="#e6f5ee",
+                 accent="#0f766e", blue="#0f766e", btn="#0f766e", accent_hover="#115e59", blue_bg="#ecfdf9", link_hover="#134e4a",
                  gray_bg="#eef4f2", stripe="#f6fbf9"),
-    "graphite": dict(_DARK, bg="#141414", card="#1e1e1e", bar="#181818", line="#2c2c2c", border="#3d3d3d",
-                     muted="#a3a3a3", blue="#f59e0b", btn="#f59e0b", accent_hover="#d97706", blue_bg="#2a2112",
+    "graphite": dict(_DARK, red_bg="#3a1f1e", orange_bg="#3a2c14", green_bg="#173a22", bg="#141414", card="#1e1e1e", bar="#181818", line="#2c2c2c", border="#3d3d3d",
+                     text="#f5f5f5", muted="#a3a3a3", gray="#8e8e93", accent="#f59e0b", blue="#f59e0b", btn="#f59e0b", accent_hover="#d97706", blue_bg="#2a2112",
                      on_accent="#111111", link_hover="#fcd34d", gray_bg="#262626", stripe="#222222"),
 }
 
 # Цвет заливки кнопок: если в теме не задан отдельно — как акцент
 for _p in THEMES.values():
     _p.setdefault("btn", _p["blue"])
+    _p.setdefault("accent", _p["blue"])      # переключатели, значки, рамка фокуса
 
 # Названия по-русски — переводятся через i18n при показе
-NAMES = {"system": "Как в системе", "neon": "Неон", "light": "Светлая", "dark": "Тёмная", "night": "Синяя ночь",
+NAMES = {"system": "Как в системе", "light": "Светлая", "dark": "Тёмная", "night": "Синяя ночь",
          "mint": "Мятная", "graphite": "Графит"}
-DARK_THEMES = {"neon", "dark", "night", "graphite"}
+DARK_THEMES = {"dark", "night", "graphite"}
 
 
 def system_is_dark():

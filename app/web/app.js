@@ -48,28 +48,25 @@ async function boot() {
   T = INFO.t;
   applyTheme();
   document.documentElement.lang = INFO.lang;
-  $("#ver").textContent = "v" + INFO.version;
-  $("#btn-theme").innerHTML = icon("theme");
-  $("#btn-about").innerHTML = icon("info");
-  $("#btn-lang").textContent = INFO.lang.toUpperCase();
-  $("#btn-theme").title = T.theme; $("#btn-about").title = T.about; $("#btn-lang").title = T.lang;
+  $("#ver").textContent = T.version_n.replace("{0}", INFO.version);
+  setConn("");
   // масштаб, сохранённый на большом экране, на маленьком уменьшается, чтобы всё помещалось
   let z0 = INFO.zoom || 1;
   while (z0 > ZOOMS[0] && window.innerWidth / z0 < 900) z0 = ZOOMS[Math.max(0, ZOOMS.findIndex(x => x >= z0) - 1)];
   setZoom(z0, false);
-  const nav = $("#nav");
-  nav.innerHTML = ["phone", "parts", "logs", "history", "kb"].map((k, i) =>
-    `<button class="nav-item" data-view="${k}" title="${esc(T[k])} (${INFO.mod}+${i + 1})">${icon(k)}<span>${esc(T[k])}</span></button>`).join("");
-  nav.onclick = e => { const b = e.target.closest(".nav-item"); if (b) show(b.dataset.view); };
-  $("#btn-theme").onclick = e => menu(e.currentTarget, Object.entries(INFO.themes).map(([k, v]) => [v, k === INFO.theme, () => setTheme(k)]));
-  $("#btn-lang").onclick = e => menu(e.currentTarget, Object.entries(INFO.langs).map(([k, v]) => [v, k === INFO.lang, () => setLang(k)]));
+  // меню группами-карточками, как в iActivator: телефон и логи | история и поиск | настройки и о программе
+  // («Сообщить об ошибке» — в окне «О программе»)
+  const nav = $("#nav"), views = ["phone", "parts", "logs", "history", "kb"];
+  const item = k => `<button class="nav-item" data-view="${k}" title="${esc(T[k])} (${INFO.mod}+${views.indexOf(k) + 1})">${icon(k)}<span>${esc(T[k])}</span></button>`;
+  const tool = (id, ic, label) => `<button class="nav-item" id="${id}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span></button>`;
+  nav.innerHTML = `<div class="grp">${["phone", "parts", "logs"].map(item).join("")}</div>
+    <div class="grp">${["history", "kb"].map(item).join("")}</div>
+    <div class="grp">${tool("btn-settings", "gear", T.settings)}${tool("btn-about", "info", T.about)}</div>`;
+  nav.onclick = e => { const b = e.target.closest(".nav-item[data-view]"); if (b) show(b.dataset.view); };
   $("#btn-about").onclick = about;
-  $("#btn-settings").innerHTML = icon("gear"); $("#btn-settings").title = T.settings; $("#btn-settings").onclick = settingsDialog;
-  $("#btn-bug").innerHTML = icon("bug"); $("#btn-bug").title = T.bug; $("#btn-bug").onclick = bugDialog;
-  $("#zoom-in").onclick = () => zoomStep(1);
-  $("#zoom-out").onclick = () => zoomStep(-1);
+  $("#btn-settings").onclick = settingsDialog;
   document.addEventListener("keydown", keys);
-  document.addEventListener("click", e => { if (!e.target.closest("#menu") && !e.target.closest("#btn-theme,#btn-lang")) $("#menu").hidden = true; });
+  document.addEventListener("click", e => { if (!e.target.closest("#menu")) $("#menu").hidden = true; });
   document.addEventListener("dragover", e => e.preventDefault());
   document.addEventListener("drop", drop);
   show("phone");
@@ -101,7 +98,6 @@ function setZoom(z, save = true) {
   document.body.style.zoom = z;
   INFO.zoom = z;
   fitHeight();
-  $("#zoom-val").textContent = Math.round(z * 100) + "%";
   if (save) api.set_setting("zoom", z);
 }
 function zoomStep(d) {
@@ -143,9 +139,19 @@ async function poll() {
       if (prev !== null && ["trust", "unlock", "reading", "result"].includes(p.state) && VIEW !== "phone") show("phone");
     }
     if (p.goto && VIEW !== p.goto) { VIEW = p.goto; show(p.goto); }
+    if (p.conn !== undefined && p.conn !== CONN) setConn(p.conn);
     if (p.v !== LAST_V) { LAST_V = p.v; await render(); }
   } catch (e) { /* окно закрывается */ }
   BUSY = false;
+}
+
+// плашка внизу меню: подключённый iPhone или «Нет устройства»
+let CONN = null;
+function setConn(label) {
+  CONN = label;
+  $("#conn .dot").className = "dot " + (label ? "green" : "gray");
+  $("#conn").classList.toggle("on", !!label);
+  $("#conn-t").textContent = label || T.no_device;
 }
 
 // ---------- навигация ----------

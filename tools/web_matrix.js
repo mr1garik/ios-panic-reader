@@ -24,7 +24,7 @@ const SCREENS = [[2880, 1800, 2], [3024, 1964, 2],
   [3840, 2160, 1.5], [3840, 2160, 2], [3840, 2160, 2.5], [3840, 2160, 3]];
 const opt = k => { const a = process.argv.find(x => x.startsWith(`--${k}=`)); return a && a.split("=")[1].split(","); };
 const LANGS = opt("langs") || (quick ? ["ru"] : ["ru", "en", "uk"]);
-const THEMES = opt("themes") || (quick ? ["light"] : ["light", "dark", "neon", "night", "mint", "graphite"]);
+const THEMES = opt("themes") || (quick ? ["light"] : ["light", "dark", "night", "mint", "graphite"]);
 const ONLY = opt("screens");
 const ZOOMS = (opt("zooms") || ["1"]).map(Number);   // масштаб в программе (кнопки − и +)            // например --screens=1366x768@1.25,1920x1080@1
 
@@ -46,8 +46,10 @@ function audit() {
   const vh = window.innerHeight;
   const app = document.querySelector("#app").getBoundingClientRect();
   if (app.bottom > vh + 2) probs.push(`окно выше экрана: низ на ${Math.round(app.bottom)}, а высота ${vh}`);
-  const foot = document.querySelector(".side-foot")?.getBoundingClientRect();
-  if (foot && (foot.bottom > vh + 2 || foot.height < 10)) probs.push(`кнопки внизу боковой панели не видны (низ ${Math.round(foot.bottom)} из ${vh})`);
+  const foot = document.querySelector("#conn")?.getBoundingClientRect();
+  if (foot && (foot.bottom > vh + 2 || foot.height < 10)) probs.push(`плашка устройства внизу меню не видна (низ ${Math.round(foot.bottom)} из ${vh})`);
+  const side = document.querySelector("#side");
+  if (side && side.scrollHeight > side.clientHeight + 2) probs.push("меню не помещается по высоте");
   const det = document.querySelector(".p3-det"), lst = document.querySelector(".p3-list");
   if (det && det.offsetParent && document.querySelector(".p3") && getComputedStyle(document.querySelector(".p3")).display === "grid") {
     if (det.clientWidth < 380) probs.push(`подробностям мало места: ${det.clientWidth} px`);

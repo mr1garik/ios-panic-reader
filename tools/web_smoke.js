@@ -94,13 +94,16 @@ const PORT = 8899;
   await step("поиск: открыть найденный лог", async () => { const it = await pg.$('#kb-list .item[data-id^="klog:"]'); if (it) await it.click(); });
   await step("поиск: датчик и шина", async () => { await pg.fill("#kb-q", "i2c"); await pg.waitForTimeout(600); const it = await pg.$$("#kb-list .item"); if (it[1]) await it[1].click(); });
   // Боковая панель
-  await step("масштаб + и −", async () => { await pg.click("#zoom-in"); await pg.click("#zoom-out"); await pg.click("#zoom-out"); await pg.keyboard.press("Control+0"); });
+  await step("масштаб Ctrl+ и Ctrl−", async () => { await pg.keyboard.press("Control+="); await pg.keyboard.press("Control+-"); await pg.keyboard.press("Control+-"); await pg.keyboard.press("Control+0"); });
   await step("горячие клавиши Ctrl+1..5", async () => { for (const k of "12345") await pg.keyboard.press("Control+" + k); });
   await step("темы: все по очереди", async () => {
     const n = await pg.evaluate(() => Object.keys(INFO.themes).length);
-    for (let i = 0; i < n; i++) { await pg.click("#btn-theme"); await pg.click(`#menu button:nth-child(${i + 1})`); await pg.waitForTimeout(250); }
+    const keys = await pg.evaluate(() => Object.keys(INFO.themes));
+    for (const k of keys) { await pg.click("#btn-settings"); await pg.selectOption("#st-theme", k); await pg.waitForTimeout(250); await closeModal(); }
+    if (keys.length !== n) throw new Error("темы");
   });
-  await step("язык: меню (без перезапуска)", async () => { await pg.click("#btn-lang"); await pg.waitForSelector("#menu:not([hidden])"); await closeModal(); await pg.mouse.click(700, 500); });
+  await step("язык: выбор в настройках (без перезапуска)", async () => { await pg.click("#btn-settings"); await pg.waitForSelector("#st-lang"); await closeModal(); });
+  await step("плашка устройства внизу меню", async () => { const t = await pg.textContent("#conn-t"); if (!t.trim()) throw new Error("пустая плашка"); });
   await step("о программе: окно и копирование адреса", async () => { await pg.click("#btn-about"); await pg.click("#a-copy"); await pg.waitForSelector("#a-copied:has-text('')"); await closeModal(); });
   await step("обновление: окно «Доступна новая версия»", async () => {
     await pg.evaluate(() => updateDialog({ version: "9.9.9", notes: "## Новое\n* пункт", can_self: false }));
@@ -131,7 +134,7 @@ const PORT = 8899;
     await pg.fill("#st-ws", "Мастерская Тест"); await pg.click("#st-ws-save");
     await pg.click("#st-auto"); await pg.click("#st-auto");
     const theme = await api("app_info"); if (theme.theme !== "light" || theme.workshop !== "Мастерская Тест") throw new Error("настройки не сохранились");
-    await pg.selectOption("#st-zoom", "1"); await pg.selectOption("#st-theme", "neon"); await closeModal();
+    await pg.selectOption("#st-zoom", "1"); await pg.selectOption("#st-theme", "graphite"); await closeModal();
   });
   await step("перенос: сохранить в файл и загрузить обратно", async () => {
     const path = require("os").tmpdir() + "/iospr-smoke-transfer.zip";
@@ -143,7 +146,7 @@ const PORT = 8899;
 
   // Сообщить об ошибке программы
   await step("сообщить об ошибке: окно с журналом", async () => {
-    await pg.click("#btn-bug"); await pg.waitForSelector("#b-det");
+    await pg.click("#btn-about"); await pg.click("#a-bug"); await pg.waitForSelector("#b-det");
     const det = await pg.inputValue("#b-det");
     if (!det.includes("Version:")) throw new Error("в отчёте нет версии");
     if (det.includes("/home/") || det.includes("/Users/") || det.includes("C:\\Users")) throw new Error("в отчёте остался путь с именем пользователя");
