@@ -197,9 +197,13 @@ async function renderPhone() {
   const sel = d.parts.find(r => r.part === STATE.partSel) || d.parts[0];
   STATE.partSel = sel && sel.part;
   const showDetail = () => {
-    $("#pdetail").innerHTML = partDetail(d.parts.find(x => x.part === STATE.partSel), d);
-    bindActions($("#pdetail"));
+    const pd = $("#pdetail");
+    pd.innerHTML = partDetail(d.parts.find(x => x.part === STATE.partSel), d);
+    pd.scrollTop = 0; pd.classList.remove("scrolled");
+    bindActions(pd);
   };
+  // крупный заголовок ушёл вверх — название детали появляется в верхней полосе
+  $("#pdetail").onscroll = e => e.target.classList.toggle("scrolled", e.target.scrollTop > 90);
   el.querySelectorAll(".prow").forEach(r => r.onclick = () => {
     STATE.partSel = r.dataset.part;
     el.querySelectorAll(".prow").forEach(x => x.classList.toggle("sel", x === r));
@@ -252,7 +256,7 @@ function partDetail(r, d) {
   const lbl = whole ? T.found_none : r.level === "green" ? cap1(T.st_green)
     : r === top ? (r.level === "red" ? T.likely_fault : T.possible_fault) : cap1(status);
   const lblCls = { red: "t-red", orange: "t-orange", green: "t-green" }[r.level];
-  let h = `<div class="p3-tb"><h2>${esc(r.name)}</h2><span class="status ${r.level}">${esc(status)}</span><span class="sp"></span>
+  let h = `<div class="p3-tb"><span class="status ${r.level}">${esc(status)}</span><h2 class="tb-name">${esc(r.name)}</h2><span class="sp"></span>
       ${d.has_dev ? `<button class="btn" data-a="mark_repair">${icon("wrench")}${esc(T.mark_repair)}</button>` : ""}
       <button class="btn primary" data-a="save_pdf">${icon("pdf")}${esc(T.pdf)}</button></div>
     <div class="p3-body">${d.repair ? repairBanner(d.repair) : ""}
@@ -260,9 +264,10 @@ function partDetail(r, d) {
       <h1>${esc(whole ? T.phone_ok : r.name.replace(/\s*\(.*\)$/, ""))}</h1>
       <p>${r.n ? esc(T.first_last.replace("{0}", r.n).replace("{1}", r.first).replace("{2}", r.last)) : esc(whole ? d.ok_text || T.no_faults : r.data || T.no_faults)}</p></div>`;
   if (p) {
-    h += `<div class="split2"><div><div class="cap">${esc(T.how)}</div><div>${esc(p.how)}</div>
-        <div class="cap">${esc(T.why)}</div><div>${esc(p.why)}</div></div>
-      ${p.board && p.board.zone !== "none" ? where(p.board) : "<div></div>"}</div>
+    const hasWhere = p.board && p.board.zone !== "none";
+    h += `<div class="facts ${hasWhere ? "" : "no-where"}"><div class="fact"><div class="cap">${esc(T.how)}</div><div>${esc(p.how)}</div></div>
+        <div class="fact"><div class="cap">${esc(T.why)}</div><div>${esc(p.why)}</div></div>
+      ${hasWhere ? `<div class="fact where-box">${where(p.board)}</div>` : ""}</div>
       <div class="cap">${esc(T.fix)}</div>
       <ul class="checklist">${p.fix.map(f => `<li><input type="checkbox"><span>${esc(f)}</span></li>`).join("")}</ul>`;
   }
