@@ -232,8 +232,20 @@ hr { border: 0; border-top: 1px solid var(--c-line); margin: 16px 0; }
 .checklist input { width: 16px; height: 16px; margin-top: 3px; flex: none; }
 .checklist input:checked + span { color: var(--c-muted); text-decoration: line-through; }
 .where { text-align: center; font-size: 11.5px; color: var(--c-muted); }
-.where svg { width: 76px; height: 124px; max-width: none; max-height: none; display: block; margin: 0 auto 8px; }
-.where .zone { fill: color-mix(in srgb, var(--c-red) 22%, transparent); stroke: var(--c-red); }
+.where svg { width: 78px; height: 127px; max-width: none; max-height: none; display: block; margin: 0 auto 8px; }
+/* контур iPhone: корпус, блок камер, детали внутри, зона поиска — цвета из темы */
+.phone-art .body { fill: var(--c-card); stroke: var(--c-border); stroke-width: 1.5; }
+.phone-art .cam { fill: var(--c-gray_bg); stroke: var(--c-border); stroke-width: 1; }
+.phone-art .lens { fill: #26221f; stroke: var(--c-border); stroke-width: .9; }      /* стекло объектива — тёмное в любой теме */
+.phone-art .lens-in { fill: #4a4540; }
+.phone-art .flash { fill: color-mix(in srgb, var(--c-orange) 25%, var(--c-card)); stroke: var(--c-border); stroke-width: .6; }
+.phone-art .part { fill: var(--c-gray_bg); }
+.phone-art .zone { fill: color-mix(in srgb, var(--c-red) 22%, transparent); stroke: var(--c-red); stroke-width: 1.2; }
+/* модель в шапке телефона — в мягкой плашке, как значок телефона в iActivator */
+.p3-dev { grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; align-items: start; }
+.dev-art { width: 46px; height: 60px; border-radius: 12px; background: var(--soft); display: grid; place-items: center; margin-top: 2px; }
+.dev-art svg { width: 28px; height: 46px; max-width: none; max-height: none; }
+.dev-txt { display: grid; gap: 1px; min-width: 0; }
 .evidence { display: grid; gap: 1px; }
 .evidence button { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; text-align: left; border: 0; background: none;
   padding: 6px 10px; margin: 0 -10px; border-radius: 8px; cursor: pointer; font-family: var(--mono); font-size: 12.5px; color: var(--c-muted); }

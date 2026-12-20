@@ -221,12 +221,12 @@ function devhead(d) {
   const line = [sub[0], d.has_dev ? sub[1] : "", panics ? `${T.panics}: ${panics}` : ""].filter(Boolean).join(" · ");
   const chip = d.chips.find(c => c.kind === "battery");
   const bat = st.battery ? `<div class="small t-${st.battery.level}">${esc(T.battery)} ${esc(chip ? chip.text.replace(" · ", ", ") : st.battery.value)}</div>` : "";
-  return `<div class="p3-dev">
+  return `<div class="p3-dev"><div class="dev-art">${phoneSvg(d.dev.model)}</div><div class="dev-txt">
     <div class="nm">${esc(d.dev.model)}${d.chips[0] ? `<small>${esc(d.chips[0].text.split(" · ").pop())}</small>` : ""}</div>
     <div class="muted">${esc(line)}</div>
     ${d.dev.imei ? `<div class="muted small">IMEI ${esc(d.dev.imei)}</div>` : ""}${bat}
     ${d.has_dev ? `<div class="state-pill ${d.connected ? "on" : ""}"><span class="dot ${d.connected ? "green" : "gray"}"></span>${esc(d.connected ? T.dev_connected : T.dev_disconnected)}</div>` : ""}
-  </div>`;
+  </div></div>`;
 }
 
 function repairBanner(r) {
@@ -267,7 +267,7 @@ function partDetail(r, d) {
     const hasWhere = p.board && p.board.zone !== "none";
     h += `<div class="facts ${hasWhere ? "" : "no-where"}"><div class="fact"><div class="cap">${esc(T.how)}</div><div>${esc(p.how)}</div></div>
         <div class="fact"><div class="cap">${esc(T.why)}</div><div>${esc(p.why)}</div></div>
-      ${hasWhere ? `<div class="fact where-box">${where(p.board)}</div>` : ""}</div>
+      ${hasWhere ? `<div class="fact where-box">${where(p.board, d.dev.model)}</div>` : ""}</div>
       <div class="cap">${esc(T.fix)}</div>
       <ul class="checklist">${p.fix.map(f => `<li><input type="checkbox"><span>${esc(f)}</span></li>`).join("")}</ul>`;
   }
@@ -279,16 +279,55 @@ function partDetail(r, d) {
   return h + "</div>";
 }
 
-// Где искать: простой контур телефона и зона (не схема платы конкретной модели)
-function where(b) {
-  const zones = { top: '<rect class="zone" x="12" y="10" width="46" height="18" rx="4"/>',
-    bottom: '<rect class="zone" x="12" y="86" width="46" height="18" rx="4"/>',
-    battery: '<rect class="zone" x="31" y="34" width="27" height="46" rx="3"/>',
-    board: '<rect class="zone" x="12" y="34" width="17" height="46" rx="3"/>',
-    screen: '<rect class="zone" x="8" y="6" width="54" height="102" rx="9"/>' };
-  return `<div class="where"><svg class="where-svg" viewBox="0 0 70 114"><rect x="4" y="2" width="62" height="110" rx="12" fill="none" stroke="var(--c-border)" stroke-width="1.5"/>
-    <rect x="12" y="34" width="17" height="46" rx="3" fill="var(--c-gray_bg)"/><rect x="31" y="34" width="27" height="46" rx="3" fill="var(--c-gray_bg)"/>
-    ${zones[b.zone] || ""}</svg>${esc(b.title)}</div>`;
+// Контур задней стороны iPhone: свой для каждого поколения — расположение камер, скругление корпуса.
+// Рисуется по названию модели (iPhone 13, iPhone 17 Pro…); цвета из темы. Не схема платы — только чтобы
+// мастер узнал телефон и увидел, в какой части корпуса искать.
+function phoneKind(name) {
+  const n = String(name || "");
+  const m = n.match(/iPhone (\d+)/), g = m ? +m[1] : 0, pro = /Pro/.test(n);
+  if (/iPhone Air/.test(n)) return { cam: "plateau1", rx: 12 };
+  if (/SE \(1st\)/.test(n)) return { cam: "single", rx: 6 };
+  if (/SE|iPhone [678](s)?( |$)/.test(n) && !/Plus/.test(n)) return { cam: "single", rx: 9 };
+  if (/iPhone [78] Plus/.test(n)) return { cam: "dual_h", rx: 10 };
+  if (/iPhone 6s? Plus/.test(n)) return { cam: "single", rx: 10 };
+  if (/iPhone X[SR]?( |$)|XS Max/.test(n)) return /XR/.test(n) ? { cam: "single_big", rx: 12 } : { cam: "dual_v", rx: 12 };
+  if (/16e/.test(n)) return { cam: "single_big", rx: 12 };
+  if (g >= 17) return pro ? { cam: "plateau3", rx: 12 } : { cam: "pill", rx: 12 };   // и следующие (18…), пока нет точного вида
+  if (pro && g >= 11) return { cam: "tri", rx: 12, lidar: g >= 12 };
+  if (g === 16) return { cam: "pill", rx: 12 };
+  if (g >= 13) return { cam: "diag", rx: 12 };
+  if (g >= 11) return { cam: "sq_v", rx: 12 };
+  return { cam: "sq_v", rx: 12, generic: true };
+}
+function phoneSvg(name, zone, cls = "") {
+  const k = phoneKind(name);
+  const L = (x, y, r) => `<circle class="lens" cx="${x}" cy="${y}" r="${r}"/><circle class="lens-in" cx="${x}" cy="${y}" r="${(r * .45).toFixed(1)}"/>`;
+  const F = (x, y, r = 1.6) => `<circle class="flash" cx="${x}" cy="${y}" r="${r}"/>`;
+  const M = (x, y, w, h, rx) => `<rect class="cam" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/>`;
+  const cams = {
+    single: L(14, 12, 3.4) + F(22, 12),
+    single_big: L(14, 13, 4.4) + F(23, 13),
+    dual_h: M(8, 7.5, 21, 10, 5) + L(13, 12.5, 3) + L(24, 12.5, 3) + F(33, 12.5),
+    dual_v: M(8, 6, 11, 23, 5.5) + L(13.5, 11.5, 3.2) + L(13.5, 23.5, 3.2) + F(13.5, 17.5, 1.2),
+    sq_v: M(7, 6, 25, 25, 7) + L(13.5, 12.5, 4) + L(13.5, 24.5, 4) + F(25.5, 11.5) + F(25.5, 24.5, .8),
+    diag: M(7, 6, 25, 25, 7) + L(13.5, 12.5, 4) + L(25.5, 24.5, 4) + F(25.5, 11.5) + F(13.5, 24.5, .8),
+    tri: M(6, 5, 28, 28, 8) + L(13, 12, 4.2) + L(13, 26, 4.2) + L(25.5, 19, 4.2) + F(26, 9.5) + (k.lidar ? F(26, 28.5, 1.4) : ""),
+    pill: M(8, 6, 12, 25, 6) + L(14, 12.5, 3.6) + L(14, 24.5, 3.6) + F(25, 12.5),
+    plateau3: `<rect class="cam" x="4" y="7" width="62" height="28" rx="7" clip-path="url(#ph-clip)"/>` + L(13, 14, 4.2) + L(13, 28, 4.2) + L(25.5, 21, 4.2) + F(54, 15) + F(54, 27, 1.4),
+    plateau1: `<rect class="cam" x="4" y="7" width="62" height="15" rx="7" clip-path="url(#ph-clip)"/>` + L(14, 14.5, 4) + F(25, 14.5, 1.4),
+  };
+  const zones = { top: '<rect class="zone" x="9" y="5" width="52" height="30" rx="6"/>',
+    bottom: '<rect class="zone" x="9" y="88" width="52" height="19" rx="5"/>',
+    battery: '<rect class="zone" x="31" y="40" width="28" height="44" rx="3"/>',
+    board: '<rect class="zone" x="11" y="40" width="17" height="44" rx="3"/>',
+    screen: `<rect class="zone" x="7" y="5" width="56" height="104" rx="${k.rx - 2}"/>` };
+  const inside = zone !== undefined ? `<rect class="part" x="11" y="40" width="17" height="44" rx="3"/><rect class="part" x="31" y="40" width="28" height="44" rx="3"/>` : "";
+  return `<svg class="phone-art ${cls}" viewBox="0 0 70 114" aria-hidden="true"><defs><clipPath id="ph-clip"><rect x="4" y="2" width="62" height="110" rx="${k.rx}"/></clipPath></defs>
+    <rect class="body" x="4" y="2" width="62" height="110" rx="${k.rx}"/>${inside}${cams[k.cam]}${zones[zone] || ""}</svg>`;
+}
+// Где искать: контур модели и зона
+function where(b, model) {
+  return `<div class="where">${phoneSvg(model, b.zone || "", "where-svg")}${esc(b.title)}</div>`;
 }
 
 function chart(c) {
