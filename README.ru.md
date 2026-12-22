@@ -6,14 +6,15 @@
 
 **Подключили iPhone — программа сама сняла логи и сказала, какая деталь виновата.**
 
-[![Последняя версия](https://img.shields.io/github/v/release/mr1garik/ios-panic-reader?label=версия&color=2563eb)](https://github.com/mr1garik/ios-panic-reader/releases/latest)
+[![Последняя версия](https://img.shields.io/github/v/release/mr1garik/ios-panic-reader?label=версия&color=c4501e)](https://github.com/mr1garik/ios-panic-reader/releases/latest)
 [![Скачивания](https://img.shields.io/github/downloads/mr1garik/ios-panic-reader/total?label=скачиваний&color=16a34a)](https://github.com/mr1garik/ios-panic-reader/releases)
 ![Windows · macOS](https://img.shields.io/badge/Windows%20·%20macOS-111827)
 ![RU · EN · UK](https://img.shields.io/badge/RU%20·%20EN%20·%20UK-6b7280)
+[![MIT license](https://img.shields.io/github/license/mr1garik/ios-panic-reader?color=6b7280)](LICENSE)
 
 [English](README.md) · [Українська](README.uk.md) · **Русский**
 
-<a href="https://github.com/mr1garik/ios-panic-reader/releases/latest/download/iOSPanicReader-Setup.exe"><img src="https://img.shields.io/badge/Скачать_для_Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать для Windows"></a>
+<a href="https://github.com/mr1garik/ios-panic-reader/releases/latest/download/iOSPanicReader-Setup.exe"><img src="https://img.shields.io/badge/Скачать_для_Windows-c4501e?style=for-the-badge&logo=windows&logoColor=white" alt="Скачать для Windows"></a>
 <a href="https://github.com/mr1garik/ios-panic-reader/releases/latest/download/iOSPanicReader-macOS.zip"><img src="https://img.shields.io/badge/Скачать_для_Mac-111827?style=for-the-badge&logo=apple&logoColor=white" alt="Скачать для Mac"></a>
 
 <br><br>
@@ -143,6 +144,11 @@ TQKtZpsdz7pm9cuXWPE3ZQEboPHva4Uuas
 ## Другие мои проекты
 
 **[iActivator](https://github.com/mr1garik/iActivator)** — активация и настройка iPhone в один клик: активация, язык, регион, Wi-Fi, пропуск экранов настройки, диагностика и PDF-отчёт. Windows и macOS, бесплатно.
+
+## Лицензия
+
+[MIT](LICENSE) — можно свободно пользоваться, менять и распространять, сохраняя имя автора.
+Как добавить панику в базу или сообщить об ошибке — [CONTRIBUTING.md](CONTRIBUTING.md) (на английском).
 
 ## Для разработчиков
 

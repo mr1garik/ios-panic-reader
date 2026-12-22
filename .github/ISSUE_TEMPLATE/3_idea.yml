@@ -1,0 +1,11 @@
+name: Idea or feature request
+description: Something that would make the app more useful at the bench.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: What you want to do and how you do it today.
+    validations:
+      required: true

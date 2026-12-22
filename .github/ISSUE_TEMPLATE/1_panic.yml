@@ -1,0 +1,34 @@
+name: Panic not recognised or wrong part
+description: The app didn't recognise a panic, or pointed to the wrong part.
+title: "[log] "
+labels: ["new panic"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks — real cases are how the database grows. Tip: in the app, open the log and press **Suggest for the database**: it fills this in for you with personal data removed.
+  - type: input
+    id: model
+    attributes:
+      label: Phone model and iOS version
+      placeholder: iPhone 13, iOS 18.6
+    validations:
+      required: true
+  - type: textarea
+    id: panic
+    attributes:
+      label: Panic text
+      description: The first 20–30 lines of the `panic-full-*.ips` file, or the line with `panicString`. Remove the serial number and IMEI.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What the app said, and what turned out to be faulty
+      placeholder: The app said "nothing recognised". After replacing the charging flex the restarts stopped.
+  - type: textarea
+    id: symptoms
+    attributes:
+      label: How the phone behaves
+      placeholder: Restarts every 3 minutes, works in DFU.

@@ -6,14 +6,15 @@
 
 **Під'єднали iPhone — програма сама зняла логи й сказала, яка деталь винна.**
 
-[![Остання версія](https://img.shields.io/github/v/release/mr1garik/ios-panic-reader?label=версія&color=2563eb)](https://github.com/mr1garik/ios-panic-reader/releases/latest)
+[![Остання версія](https://img.shields.io/github/v/release/mr1garik/ios-panic-reader?label=версія&color=c4501e)](https://github.com/mr1garik/ios-panic-reader/releases/latest)
 [![Завантаження](https://img.shields.io/github/downloads/mr1garik/ios-panic-reader/total?label=завантажень&color=16a34a)](https://github.com/mr1garik/ios-panic-reader/releases)
 ![Windows · macOS](https://img.shields.io/badge/Windows%20·%20macOS-111827)
 ![RU · EN · UK](https://img.shields.io/badge/RU%20·%20EN%20·%20UK-6b7280)
+[![MIT license](https://img.shields.io/github/license/mr1garik/ios-panic-reader?color=6b7280)](LICENSE)
 
 [English](README.md) · **Українська** · [Русский](README.ru.md)
 
-<a href="https://github.com/mr1garik/ios-panic-reader/releases/latest/download/iOSPanicReader-Setup.exe"><img src="https://img.shields.io/badge/Завантажити_для_Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white" alt="Завантажити для Windows"></a>
+<a href="https://github.com/mr1garik/ios-panic-reader/releases/latest/download/iOSPanicReader-Setup.exe"><img src="https://img.shields.io/badge/Завантажити_для_Windows-c4501e?style=for-the-badge&logo=windows&logoColor=white" alt="Завантажити для Windows"></a>
 <a href="https://github.com/mr1garik/ios-panic-reader/releases/latest/download/iOSPanicReader-macOS.zip"><img src="https://img.shields.io/badge/Завантажити_для_Mac-111827?style=for-the-badge&logo=apple&logoColor=white" alt="Завантажити для Mac"></a>
 
 <br><br>
@@ -143,6 +144,11 @@ TQKtZpsdz7pm9cuXWPE3ZQEboPHva4Uuas
 ## Інші мої проєкти
 
 **[iActivator](https://github.com/mr1garik/iActivator)** — активація й налаштування iPhone в один клік: активація, мова, регіон, Wi-Fi, пропуск екранів налаштування, діагностика й PDF-звіт. Windows і macOS, безкоштовно.
+
+## Ліцензія
+
+[MIT](LICENSE) — можна вільно користуватися, змінювати й поширювати, зберігаючи ім'я автора.
+Як додати паніку в базу або повідомити про помилку — [CONTRIBUTING.md](CONTRIBUTING.md) (англійською).
 
 ## Для розробників
 

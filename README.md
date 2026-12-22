@@ -6,14 +6,15 @@
 
 **Plug in an iPhone — the app pulls the logs and tells you which part is to blame.**
 
-[![Latest release](https://img.shields.io/github/v/release/mr1garik/ios-panic-reader?label=version&color=2563eb)](https://github.com/mr1garik/ios-panic-reader/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/mr1garik/ios-panic-reader?label=version&color=c4501e)](https://github.com/mr1garik/ios-panic-reader/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/mr1garik/ios-panic-reader/total?label=downloads&color=16a34a)](https://github.com/mr1garik/ios-panic-reader/releases)
 ![Windows · macOS](https://img.shields.io/badge/Windows%20·%20macOS-111827)
 ![RU · EN · UK](https://img.shields.io/badge/RU%20·%20EN%20·%20UK-6b7280)
+[![MIT license](https://img.shields.io/github/license/mr1garik/ios-panic-reader?color=6b7280)](LICENSE)
 
 **English** · [Українська](README.uk.md) · [Русский](README.ru.md)
 
-<a href="https://github.com/mr1garik/ios-panic-reader/releases/latest/download/iOSPanicReader-Setup.exe"><img src="https://img.shields.io/badge/Download_for_Windows-2563eb?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
+<a href="https://github.com/mr1garik/ios-panic-reader/releases/latest/download/iOSPanicReader-Setup.exe"><img src="https://img.shields.io/badge/Download_for_Windows-c4501e?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
 <a href="https://github.com/mr1garik/ios-panic-reader/releases/latest/download/iOSPanicReader-macOS.zip"><img src="https://img.shields.io/badge/Download_for_Mac-111827?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac"></a>
 
 <br><br>
@@ -142,6 +143,11 @@ TQKtZpsdz7pm9cuXWPE3ZQEboPHva4Uuas
 ## My other projects
 
 **[iActivator](https://github.com/mr1garik/iActivator)** — one-click iPhone activation and setup: activation, language, region, Wi-Fi, skipping the setup screens, diagnostics and a PDF report. Windows and macOS, free.
+
+## License
+
+[MIT](LICENSE) — free to use, change and share, keeping the author's name.
+See also [CONTRIBUTING.md](CONTRIBUTING.md) — how to add a panic to the database or report a bug.
 
 ## For developers
 
