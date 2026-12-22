@@ -566,7 +566,7 @@ class Backend:
             except Exception:
                 raw = l.get("panic", "")
         return {"parts": views.log_parts(l), "raw": raw[:200000], "highlights": _highlights(l),
-                "suggest": core.report_for_database(l)}
+                "suggest": core.report_for_database(l) if core.has_content(l) else ""}
 
     # ------------------------------------------------------------------ экран «История»
     def history_list(self, q=""):

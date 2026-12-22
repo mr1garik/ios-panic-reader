@@ -1842,6 +1842,9 @@ class App:
         l = self._selected_log()
         if not l:
             return
+        if not core.has_content(l):
+            messagebox.showinfo(APP_TITLE, _("Файл пустой — отправлять нечего."))
+            return
         body = core.report_for_database(l)
         w = self.popup(_("Предложить лог для базы"), 0.6, 0.75)
         w.configure(padx=px(20), pady=px(16))

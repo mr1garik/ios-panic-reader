@@ -923,6 +923,11 @@ def anonymize(text):
     return text
 
 
+def has_content(info):
+    """Есть ли в логе хоть что-то, что имеет смысл отправить для базы."""
+    return bool((info.get("panic") or info.get("exception") or info.get("raw") or "").strip())
+
+
 def report_for_database(info, limit=3500):
     """Текст заявки «добавьте в базу»: модель, iOS, вид лога, что распознано и начало паники.
     Без имени файла, серийного номера, IMEI, UDID и путей."""
@@ -930,8 +935,15 @@ def report_for_database(info, limit=3500):
              f"iOS: {info['os'] or '?'}",
              f"bug_type: {info['bug_type'] or '?'}",
              "Recognized: " + (", ".join(e["id"] for e, _hit in info["findings"]) or "nothing"),
-             f"Missing sensors: {', '.join(info['missing_sensors']) or '—'}", "", "```"]
+             f"Missing sensors: {', '.join(info['missing_sensors']) or '—'}"]
     body = info["panic"] or info["exception"] or ""
+    if not body.strip():
+        # Файл не разобрался: шлём его начало и тип — иначе по заявке не понять, что это было.
+        raw = info.get("raw") or ""
+        ext = os.path.splitext(str(info.get("file") or ""))[1].lower() or "—"
+        lines.append(f"Not parsed: file type {ext}, {len(raw)} chars")
+        body = raw
+    lines += ["", "```"]
     body = anonymize(body.strip()[:limit * 2])
     if len(body) > limit:
         body = body[:limit] + "\n…"

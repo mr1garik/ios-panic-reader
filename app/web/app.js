@@ -421,7 +421,7 @@ async function showLog(id) {
   const box = $("#logs-detail");
   box.innerHTML = `<div class="tabs"><span class="seg"><button class="tab ${STATE.logTab === "explain" ? "on" : ""}" data-t="explain">${esc(T.fix)}</button><button class="tab ${STATE.logTab === "raw" ? "on" : ""}" data-t="raw">${esc(T.raw)}</button></span>
       <span style="flex:1"></span><button class="btn small" id="add-entry">${icon("pen")}${esc(T.add_entry)}</button>
-      <button class="btn small" id="suggest">${esc(T.suggest)}</button></div>
+      <button class="btn small" id="suggest" ${d.suggest ? "" : "disabled"}>${esc(T.suggest)}</button></div>
     <div id="log-body"></div>`;
   box.querySelectorAll(".tab").forEach(t => t.onclick = () => { STATE.logTab = t.dataset.t; showLog(id); });
   $("#suggest").onclick = () => suggestDialog(id, d.suggest);
@@ -604,7 +604,10 @@ function suggestDialog(id, body) {
   const ta = $("#s-text", b);
   ta.value = body;
   $("#m-copy", b).onclick = () => copyText(ta.value);
-  $("#m-ok", b).onclick = () => { api.suggest_send(id, ta.value); closeModal(); };
+  const ok = $("#m-ok", b), fence = /```\s*```\s*$/;
+  const sync = () => { ok.disabled = !ta.value.trim() || fence.test(ta.value.trim()); };
+  ta.oninput = sync; sync();
+  ok.onclick = () => { api.suggest_send(id, ta.value); closeModal(); };
 }
 function about() {
   const b = modal(`<div class="row" style="flex-wrap:nowrap"><img src="icon.png" width="56" height="56" alt=""><div><h1>iOS Panic Reader</h1><div class="muted">v${esc(INFO.version)}</div></div></div>

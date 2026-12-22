@@ -117,6 +117,18 @@ class TestAnonymize(unittest.TestCase):
         self.assertIn("mic1", r)
         self.assertNotIn("panic-full", r)          # имени файла нет
 
+    def test_report_unparsed_file_sends_its_start(self):
+        # Файл не разобрался (ни паники, ни модели): в заявку идёт начало файла без личных данных,
+        # иначе приходит пустая заявка, как в issue #2.
+        p = core.parse_text("some unknown log\nSerialNumber: F17XX12AB\nkernel: boom", "/Users/ivan/x.log")
+        r = core.report_for_database(p)
+        self.assertIn("Not parsed: file type .log", r)
+        self.assertIn("kernel: boom", r)
+        self.assertNotIn("F17XX12AB", r)
+        self.assertNotIn("ivan", r)
+        self.assertTrue(core.has_content(p))
+        self.assertFalse(core.has_content(core.parse_text("   ", "empty.ips")))
+
 
 if __name__ == "__main__":
     unittest.main()
