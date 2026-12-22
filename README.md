@@ -97,6 +97,26 @@ Everything stays on your computer in `Documents/iOSPanicReader`: logs, phone his
 workshop name. The app sends nothing anywhere — it only goes online to check GitHub for updates.
 Updates never touch your data, and a copy of the history is kept in `backups/`.
 
+## Panics it recognises
+
+Typical lines from `panic-full-*.ips` and what the app turns them into:
+
+| Line in the panic log | What it usually points to |
+|---|---|
+| `userspace watchdog timeout: no successful checkins from com.apple.thermalmonitord` | Restarts every 3 minutes: a sensor or microphone is missing — see the `Missing sensor(s)` line |
+| `Missing sensor(s): mic1 prs0` | Charging flex (bottom microphone, barometer) on most models |
+| `Missing sensor(s): TG0B TG0V` | Battery or its connector |
+| `SEP Panic` | Secure Enclave: Face ID / Touch ID, board-level |
+| `AOP PANIC` | Always-On Processor: motion and proximity sensors, buttons |
+| `SMC PANIC` / `AppleSMC` | Power and sensor controller |
+| `AppleBCMWLAN` / `apcie … link down` | Wi-Fi module or modem link |
+| `ANS2` / `AppleANS` / `NVMe` | NAND / storage |
+| `i2c3 … SCL is stuck low` | Shorted I2C line — the part on that bus depends on the model |
+| `AppleBaseband` | Modem (no network, “Searching…”) |
+| `btn_rst` | Forced restart by the buttons — not a fault |
+
+Plus app crash codes (`0x8badf00d`, `EXC_BAD_ACCESS`, `jetsam`), iTunes/Finder errors (9, 4013, 53…) and symptoms (“restarts every 3 minutes”, bootloop, no charging).
+
 ## Error database
 
 Almost a hundred entries: kernel panics (thermalmonitord, SEP, AOP, NAND, SMC, I2C…), sensors from
