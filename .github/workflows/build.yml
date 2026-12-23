@@ -398,7 +398,7 @@ jobs:
   # Релиз выпускается сам, когда в файле VERSION новая версия (такого тега ещё нет)
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [windows, macos]
+    needs: [windows, macos, web]      # без проверки интерфейса версия не выходит
     runs-on: ubuntu-latest
     outputs:
       published: ${{ steps.v.outputs.exists == 'false' }}
