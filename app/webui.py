@@ -89,7 +89,7 @@ def _ui_strings():
         "how": _("Как ведёт себя"), "why": _("Почему"), "fix": _("Что делать"), "where": _("Где искать на плате"),
         "important": _("Важно"), "not_urgent": _("Не срочно"), "part_logs": _("Показать логи этой детали →"),
         "probability": _("Вероятность по деталям"), "probability_hint": _("Доля паник, которые указывают на деталь. Нажмите, чтобы увидеть почему."),
-        "groups": _("Группы ошибок"), "chart": _("Паники по дням"), "chart_n": _("паник: {0}"), "chart_repair": _("ремонт"), "other": _("Что ещё нашлось в логах"),
+        "groups": _("Группы ошибок"), "chart": _("Паники по дням"), "chart_n": _("паник: {0}"), "bat_title": _("Ёмкость аккумулятора по визитам"), "bat_cycles": _("{0} циклов"), "bat_limit": _("80% — пора менять"), "chart_repair": _("ремонт"), "chart_before": _("До ремонта"), "chart_after": _("После ремонта"), "chart_mixed": _("{0} до ремонта, {1} после"), "other": _("Что ещё нашлось в логах"),
         "prev": _("Этот телефон уже был"), "battery": _("Аккумулятор"), "cycles": _("Циклы"), "panics": _("Паник"),
         "network": _("Сеть / IMEI"), "search": _("Поиск"), "only_panics": _("Только паники"), "raw": _("Исходный текст лога"),
         "suggest": _("Предложить для базы"), "no_logs": _("Логов нет. Подключите телефон или откройте файл лога."),
@@ -391,6 +391,7 @@ class Backend:
         panics = core.phone_panics(logs)
         problems = build_verdict(logs, d)
         repair = self._repair()
+        self._chart_end = self._chart_window()
         out = {"state": "result", "dev": self._dev_view(), "has_dev": bool(d), "chips": self._chips(), "stats": self._stats(panics),
                "connected": bool(self.watcher and d and d.get("udid") in self.connected),
                "dir": (d or {}).get("dir"), "prev": None, "repair": None,
@@ -444,17 +445,14 @@ class Backend:
             groups[(views.log_level(l), views.log_title(l))] += 1
         out["groups"] = [{"level": lvl, "title": t, "n": n, "total": len(logs)}
                          for (lvl, t), n in sorted(groups.items(), key=lambda kv: (kv[0][0] != "red", -kv[1]))[:8]]
-        if any(l["is_panic"] for l in self.logs):
-            data = core.panics_by_day(self.logs, 30)
-            if not any(n for _d, n in data):
-                last = max((core.log_local_dt(l) for l in self.logs if l["is_panic"] and core.log_local_dt(l)),
-                           default=None)
-                data = core.panics_by_day(self.logs, 30, last) if last else []
+        if self._chart_end:
+            data = core.panics_by_day(self.logs, 30, datetime.combine(self._chart_end, datetime.max.time()))
             if data:
-                out["chart"] = {"days": [[f"{day:%d.%m}", n] for day, n in data],
-                                "repair": f"{repair[0]:%d.%m}" if repair else None,
-                                "title": _("Паники по дням · {0} – {1} · всего {2}", f"{data[0][0]:%d.%m}",
-                                           f"{data[-1][0]:%d.%m}", sum(n for _d, n in data))}
+                out["chart"] = self._chart(self.logs, repair)
+                out["chart"]["title"] = _("Паники по дням · {0} – {1} · всего {2}", f"{data[0][0]:%d.%m}",
+                                          f"{data[-1][0]:%d.%m}", sum(n for _d, n in data))
+                if repair:
+                    out["chart"]["split"] = self._repair_split(self.logs, repair[0])
         crashes = [l for l in logs if not l["is_panic"] and l["exception"]]
         jetsam = [l for l in logs if "Jetsam" in l["kind"] or l["bug_type"] == "298"]
         if crashes:
@@ -466,6 +464,54 @@ class Backend:
         if jetsam:
             out["other"].append(("gray", _("{0} раз не хватило памяти (Jetsam) — это нормально", len(jetsam))))
         return out
+
+    def _chart_window(self):
+        """Последний день окна графика: сегодня, а если за месяц паник не было — день последней паники."""
+        if not any(l["is_panic"] for l in self.logs):
+            return None
+        if any(n for _d, n in core.panics_by_day(self.logs, 30)):
+            return datetime.now().date()
+        last = max((core.log_local_dt(l) for l in self.logs if l["is_panic"] and core.log_local_dt(l)), default=None)
+        return last.date() if last else None
+
+    def _chart(self, logs, repair):
+        """Паники по дням за 30 дней (окно общее для телефона и для каждой детали).
+        Каждый день — [дата, всего, из них после ремонта]: до ремонта столбик серый, после — цветной."""
+        end = getattr(self, "_chart_end", None)
+        end_dt = datetime.combine(end, datetime.max.time()) if end else None
+        data = core.panics_by_day(logs, 30, end_dt)
+        after = dict(core.panics_by_day(core.logs_since(logs, repair[0]), 30, end_dt)) if repair else {}
+        return {"days": [[f"{day:%d.%m}", n, after.get(day, 0) if repair else n] for day, n in data],
+                "repair": f"{repair[0]:%d.%m}" if repair else None}
+
+    def _part_chart(self, pid):
+        """График паник одной детали — по всем логам телефона, в том же окне, что общий график."""
+        if not getattr(self, "_chart_end", None):
+            return None
+        mine = [l for l in self.logs if l["is_panic"] and core.panic_part(l) == pid]
+        c = self._chart(mine, self._repair())
+        total = sum(d[1] for d in c["days"])
+        if not total:
+            return None
+        c["title"] = _("Паники этой детали по дням · {0} – {1} · всего {2}", c["days"][0][0], c["days"][-1][0], total)
+        return c
+
+    @staticmethod
+    def _repair_split(logs, when):
+        """Плитки «до / после ремонта»: сколько паник и за сколько дней."""
+        dts = [core.log_local_dt(l) for l in logs if l["is_panic"]]
+        dts = [d for d in dts if d]
+        before = [d for d in dts if d < when]
+        after = [d for d in dts if d >= when]
+
+        def span(days):
+            if days < 1:
+                return _("меньше суток")
+            return _("за {0} {1}", days, plural(days, "день", "дня", "дней"))
+        b_days = (when.date() - min(before).date()).days + 1 if before else 0
+        a_days = (datetime.now() - when).days
+        return {"before": {"n": len(before), "sub": span(b_days) if before else ""},
+                "after": {"n": len(after), "sub": span(a_days)}}
 
     def _parts_view(self, logs, dev, panics, problems):
         """Все детали для главного экрана: статус, сколько паник, когда, доказательства и что делать."""
@@ -486,7 +532,8 @@ class Backend:
                 "evidence": [{"id": index.get(id(l)), "date": str(l["date"])[:16],
                               "text": (", ".join(l["missing_sensors"]) and "Missing sensor(s): " + " ".join(l["missing_sensors"]))
                               or core.main_cause(l)} for l in items[:3]],
-                "problem": prob.get(pid)})
+                "problem": prob.get(pid),
+                "chart": self._part_chart(pid)})      # и после ремонта: серые «до» и пусто «после»
         # сначала неисправные, потом под подозрением, потом в норме; внутри — по числу паник
         order = {"red": 0, "orange": 1, "green": 2}
         rows.sort(key=lambda r: (order.get(r["level"], 3), -r["n"]))
@@ -598,7 +645,23 @@ class Backend:
                             ", ".join(([_("аккумулятор {0}%", v['battery'])] if v.get("battery") is not None else []) +
                                       [_("паник {0}", v.get('panics', 0))])}
                            for v in reversed(p.get("visits", []))],
+                "battery": self._battery_points(p),
                 "has_logs": bool(views.phone_folder(p.get("serial", key)))}
+
+    @staticmethod
+    def _battery_points(p):
+        """Ёмкость аккумулятора по визитам (по времени): для графика нужны хотя бы две точки."""
+        pts = []
+        for v in p.get("visits", []):
+            if v.get("battery") is None:
+                continue
+            try:
+                when = datetime.strptime(v["date"], "%Y-%m-%d %H:%M:%S")
+            except (KeyError, ValueError):
+                continue
+            pts.append({"t": when.timestamp(), "d": f"{when:%d.%m.%y}", "v": v["battery"], "c": v.get("cycles")})
+        pts.sort(key=lambda x: x["t"])
+        return pts if len(pts) >= 2 else []
 
     def set_note(self, key, note):
         self.history.set_note(key, note)

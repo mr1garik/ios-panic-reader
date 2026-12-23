@@ -271,6 +271,7 @@ function partDetail(r, d) {
       <div class="cap">${esc(T.fix)}</div>
       <ul class="checklist">${p.fix.map(f => `<li><input type="checkbox"><span>${esc(f)}</span></li>`).join("")}</ul>`;
   }
+  if (r.chart) h += `<div class="cap">${esc(r.chart.title)}</div>${chart(r.chart, "big")}`;
   if (r.evidence.length) {
     h += `<div class="cap">${esc(T.evidence)} · ${r.n}</div><div class="evidence">${r.evidence.map(e =>
       `<button data-log="${e.id}"><span>${esc(e.date)}</span><span>${esc(e.text)}</span></button>`).join("")}</div>
@@ -330,30 +331,41 @@ function where(b, model) {
   return `<div class="where">${phoneSvg(model, b.zone || "", "where-svg")}${esc(b.title)}</div>`;
 }
 
-function chart(c) {
+function chart(c, cls = "") {
+  // c.days: [день, всего, из них после ремонта]. Если ремонт отмечен — то, что было до него, серое (фон),
+  // после — цветное: сразу видно, помог ли ремонт.
   const max = Math.max(1, ...c.days.map(d => d[1]));
   const peak = c.days.findIndex(d => d[1] === max);   // подписываем числом только самый высокий день
   const last = c.days.length - 1;
-  const cols = c.days.map(([day, n], i) => {
-    const h = n / max * 100;
-    return `<div class="col" data-tip="${esc(day)} · ${esc(T.chart_n.replace("{0}", n))}">${
-      n ? `<div class="b" style="height:${h}%"></div>` : ""}${
+  const cols = c.days.map(([day, n, na], i) => {
+    const nb = c.repair ? n - na : 0, h = n / max * 100;
+    const tip = `${day} · ${T.chart_n.replace("{0}", n)}${!c.repair || !n ? "" :
+      nb && na ? " · " + T.chart_mixed.replace("{0}", nb).replace("{1}", na) : " · " + (na ? T.chart_after : T.chart_before).toLowerCase()}`;
+    return `<div class="col" data-tip="${esc(tip)}">${n ? `<div class="stk" style="height:${h}%">${
+      na || !c.repair ? `<div class="b" style="flex:${c.repair ? na : n}"></div>` : ""}${nb ? `<div class="b ctx" style="flex:${nb}"></div>` : ""}</div>` : ""}${
       i === peak && n ? `<span class="peak" style="bottom:calc(${h}% + 2px)">${n}</span>` : ""}${
       day === c.repair ? `<i class="rep ${i > last - 6 ? "end" : ""}"><span>${esc(T.chart_repair)}</span></i>` : ""}</div>`;
   }).join("");
   const table = `<table class="sr-only"><caption>${esc(c.title)}</caption>${
-    c.days.filter(d => d[1]).map(([day, n]) => `<tr><th>${esc(day)}</th><td>${n}</td></tr>`).join("")}</table>`;
-  return `<div class="chart ${c.days.some(d => d[0] === c.repair) ? "has-rep" : ""}" role="group" aria-label="${esc(c.title)}">${cols}</div>${table}
+    c.days.filter(d => d[1]).map(([day, n, na]) => `<tr><th>${esc(day)}</th><td>${n}</td>${c.repair ? `<td>${esc(T.chart_after)}: ${na}</td>` : ""}</tr>`).join("")}</table>`;
+  return `<div class="chart ${cls} ${c.days.some(d => d[0] === c.repair) ? "has-rep" : ""}" role="group" aria-label="${esc(c.title)}">${cols}</div>${table}
     <div class="chart-axis" aria-hidden="true"><span>${esc(c.days[0][0])}</span><span>${esc(c.days[last][0])}</span></div>`;
+}
+
+// Плитки «до / после ремонта»: число паник и за какой срок. Квадратик слева — цвет столбиков на графике.
+function splitTiles(s) {
+  const tile = (cls, label, x) => `<div class="kpi" title="${esc(label)}: ${esc(T.chart_n.replace("{0}", x.n))} ${esc(x.sub)}"><div class="kpi-l"><i class="sw ${cls}"></i>${esc(label)}</div>
+    <div class="kpi-v">${x.n}</div><div class="kpi-s">${esc(x.sub)}</div></div>`;
+  return `<div class="kpis">${tile("ctx", T.chart_before, s.before)}${tile("", T.chart_after, s.after)}</div>`;
 }
 
 // Подсказка над столбиком: день и число паник. Одна на весь документ, позиция — над колонкой.
 document.addEventListener("mouseover", e => {
-  const col = e.target.closest && e.target.closest(".chart .col");
+  const col = e.target.closest && e.target.closest(".chart .col, .bchart [data-tip]");
   let tip = document.getElementById("chart-tip");
   if (!col) { if (tip) tip.remove(); return; }
   if (!tip) { tip = document.createElement("div"); tip.id = "chart-tip"; tip.className = "chart-tip"; document.body.appendChild(tip); }
-  tip.textContent = col.dataset.tip;
+  tip.textContent = col.dataset.tip || col.getAttribute("data-tip");
   const r = col.getBoundingClientRect(), w = tip.offsetWidth;
   tip.style.left = Math.min(Math.max(r.left + r.width / 2, w / 2 + 6), innerWidth - w / 2 - 6) + "px";
   tip.style.top = (r.top + scrollY - 6) + "px";
@@ -362,7 +374,7 @@ document.addEventListener("mouseover", e => {
 // Под списком деталей: график, прошлый визит, не связанное с железом, действия с телефоном
 function notes(d) {
   let h = `<div class="notes">`;
-  if (d.chart) h += `<div class="grp">${esc(d.chart.title)}</div>${chart(d.chart)}`;
+  if (d.chart) h += `<div class="grp">${esc(d.chart.title)}</div>${d.chart.split ? splitTiles(d.chart.split) : ""}${chart(d.chart)}`;
   if (d.prev) h += `<div class="grp">${esc(T.prev)}</div><p><span class="dot ${d.prev.level}"></span><span>${esc(d.prev.date)} · ${esc(d.prev.text)}${d.prev.battery ? " · " + esc(d.prev.battery) : ""}</span></p>`;
   if (d.other.length) h += `<div class="grp">${esc(T.other)}</div>` + d.other.map(([l, t]) => `<p><span class="dot ${l}"></span><span>${esc(t)}</span></p>`).join("");
   h += `<div class="acts">
@@ -516,6 +528,7 @@ async function renderHistory() {
     <div class="cap">${esc(T.note)}</div><textarea id="note" rows="3">${esc(p.note)}</textarea>
     <div class="row" style="margin-top:6px"><button class="btn small" id="note-save">${esc(T.save_note)}</button></div>
     ${p.repairs.length ? `<div class="cap">${esc(T.repairs)}</div>${p.repairs.map(r => `<div>${esc(r.date)} — ${esc(r.note)}</div>`).join("")}` : ""}
+    ${p.battery.length ? `<div class="cap">${esc(T.bat_title)}</div>${batteryChart(p.battery)}` : ""}
     <div class="cap">${esc(T.visits)} (${p.visits.length})</div>
     ${p.visits.map(v => `<div class="row" style="flex-wrap:nowrap;align-items:flex-start;margin:6px 0"><span class="dot ${v.level}" style="margin-top:7px"></span>
       <div><b>${esc(v.date)}</b><div class="muted small">${esc(v.text)}</div></div></div>`).join("")}
@@ -528,6 +541,29 @@ async function renderHistory() {
     $("#h-txt").onclick = () => api.history_report(p.key);
   }
   $("#h-del").onclick = () => confirmBox(T.delete_phone, p.model + " · " + p.sub, T.delete_phone, async () => { await api.delete_phone(p.key); renderHistory(); });
+}
+
+// Ёмкость аккумулятора по визитам: линия по времени, точки — визиты, пунктир — 80% (ниже Apple советует менять).
+// Число подписано только у последней точки; дата и циклы — в подсказке при наведении.
+function batteryChart(pts) {
+  const W = 420, H = 130, L = 34, R = 40, Tp = 12, B = 22;
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1;
+  const lo = Math.min(70, Math.floor((Math.min(...pts.map(p => p.v)) - 5) / 10) * 10), hi = 100;
+  const x = t => L + (t1 === t0 ? (W - L - R) / 2 : (t - t0) / (t1 - t0) * (W - L - R));
+  const y = v => Tp + (hi - v) / (hi - lo) * (H - Tp - B);
+  const ticks = []; for (let v = lo; v <= hi; v += 10) ticks.push(v);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
+  const last = pts[pts.length - 1];
+  const tip = p => `${p.d} · ${p.v}%${p.c != null ? " · " + T.bat_cycles.replace("{0}", p.c) : ""}`;
+  return `<div class="bchart" role="group" aria-label="${esc(T.bat_title)}"><svg class="bsvg" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+    ${ticks.map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end">${v}%</text>`).join("")}
+    ${lo < 80 ? `<line class="ref" x1="${L}" x2="${W - R}" y1="${y(80)}" y2="${y(80)}"/><text class="ref-t" x="${L + 6}" y="${y(80) + 13}">${esc(T.bat_limit)}</text>` : ""}
+    <path class="ln" d="${line}"/>
+    ${pts.map(p => `<circle class="pt" cx="${x(p.t)}" cy="${y(p.v)}" r="4"/>`).join("")}
+    <text class="end" x="${x(last.t) + 8}" y="${y(last.v) + 4}">${last.v}%</text>
+    <text class="tick" x="${L}" y="${H - 6}">${esc(pts[0].d)}</text><text class="tick" x="${W - R}" y="${H - 6}" text-anchor="end">${esc(last.d)}</text>
+    ${pts.map(p => `<circle class="hit" cx="${x(p.t)}" cy="${y(p.v)}" r="12" data-tip="${esc(tip(p))}"/>`).join("")}
+  </svg><table class="sr-only"><caption>${esc(T.bat_title)}</caption>${pts.map(p => `<tr><th>${esc(p.d)}</th><td>${p.v}%</td><td>${p.c ?? ""}</td></tr>`).join("")}</table></div>`;
 }
 
 // ---------- экран «Поиск ошибок» ----------

@@ -37,6 +37,39 @@ class TestBackend(unittest.TestCase):
         self.assertTrue(all(0 < p["pct"] <= 100 for p in d["probability"]))
         self.assertEqual(sum(g["n"] for g in d["groups"]) <= len(self.b.logs), True)
 
+    def test_repair_split_and_charts(self):
+        # «До / после ремонта»: паники до момента ремонта и после него, со сроком
+        from datetime import datetime, timedelta
+        W = self.webui.Backend
+        now = datetime.now()
+        logs = [{"is_panic": True, "date": (now - timedelta(days=d)).strftime("%Y-%m-%d %H:%M:%S.00 +0000")}
+                for d in (20, 15, 10, 2, 1)]
+        import core
+        dts = [core.log_local_dt(l) for l in logs]
+        if not all(dts):
+            self.skipTest("формат даты не разобран")
+        split = W._repair_split(logs, now - timedelta(days=5))
+        self.assertEqual((split["before"]["n"], split["after"]["n"]), (3, 2))
+        self.assertIn("5", split["after"]["sub"])
+        self.assertEqual(W._repair_split(logs, now)["after"]["sub"], "меньше суток")
+        # у неисправной детали свой график, в том же окне, что общий
+        d = self.b.phone()
+        if d["chart"]:
+            with_chart = [r for r in d["parts"] if r["chart"]]
+            self.assertTrue(with_chart)
+            self.assertEqual(len(with_chart[0]["chart"]["days"]), len(d["chart"]["days"]))
+            self.assertEqual(with_chart[0]["chart"]["days"][-1][0], d["chart"]["days"][-1][0])
+            self.assertTrue(all(len(x) == 3 for x in d["chart"]["days"]))
+
+    def test_battery_history(self):
+        W = self.webui.Backend
+        p = {"visits": [{"date": "2026-03-01 10:00:00", "battery": 97, "cycles": 200},
+                        {"date": "2026-01-01 10:00:00", "battery": 99, "cycles": 100},
+                        {"date": "2026-06-01 10:00:00", "battery": None}]}
+        pts = W._battery_points(p)
+        self.assertEqual([x["v"] for x in pts], [99, 97])          # по времени, визит без ёмкости пропущен
+        self.assertEqual(W._battery_points({"visits": p["visits"][:1]}), [])   # одна точка — графика нет
+
     def test_logs_and_detail(self):
         items = self.b.logs_list(only_panic=True)["items"]
         self.assertTrue(items)

@@ -63,7 +63,7 @@ function audit() {
   const leaves = [];
   const modalOpen = !document.querySelector("#modal").hidden;
   for (const el of document.querySelectorAll(modalOpen ? "#modal *" : "#app *")) {
-    if (!vis(el) || el.closest("[hidden]") || el.closest("svg")) continue;
+    if (!vis(el) || el.closest("[hidden]") || el.closest("svg") || el.closest(".sr-only")) continue;   // .sr-only — только для экранного диктора
     const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
     const s = getComputedStyle(el);
     // обрезано без многоточия (кроме прокручиваемых блоков, полей ввода и графика)
