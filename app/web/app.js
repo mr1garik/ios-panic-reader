@@ -332,10 +332,32 @@ function where(b, model) {
 
 function chart(c) {
   const max = Math.max(1, ...c.days.map(d => d[1]));
-  return `<div class="chart" title="${esc(c.title)}">${c.days.map(([day, n]) =>
-    `<div class="b ${n ? "" : "z"} ${day === c.repair ? "rep" : ""}" style="height:${n ? Math.max(6, n / max * 100) : 2}%" title="${esc(day)}: ${n}">${n ? `<span>${n}</span>` : ""}</div>`).join("")}</div>
-    <div class="chart-axis"><span>${esc(c.days[0][0])}</span><span>${esc(c.days[c.days.length - 1][0])}</span></div>`;
+  const peak = c.days.findIndex(d => d[1] === max);   // подписываем числом только самый высокий день
+  const last = c.days.length - 1;
+  const cols = c.days.map(([day, n], i) => {
+    const h = n / max * 100;
+    return `<div class="col" data-tip="${esc(day)} · ${esc(T.chart_n.replace("{0}", n))}">${
+      n ? `<div class="b" style="height:${h}%"></div>` : ""}${
+      i === peak && n ? `<span class="peak" style="bottom:calc(${h}% + 2px)">${n}</span>` : ""}${
+      day === c.repair ? `<i class="rep ${i > last - 6 ? "end" : ""}"><span>${esc(T.chart_repair)}</span></i>` : ""}</div>`;
+  }).join("");
+  const table = `<table class="sr-only"><caption>${esc(c.title)}</caption>${
+    c.days.filter(d => d[1]).map(([day, n]) => `<tr><th>${esc(day)}</th><td>${n}</td></tr>`).join("")}</table>`;
+  return `<div class="chart ${c.days.some(d => d[0] === c.repair) ? "has-rep" : ""}" role="group" aria-label="${esc(c.title)}">${cols}</div>${table}
+    <div class="chart-axis" aria-hidden="true"><span>${esc(c.days[0][0])}</span><span>${esc(c.days[last][0])}</span></div>`;
 }
+
+// Подсказка над столбиком: день и число паник. Одна на весь документ, позиция — над колонкой.
+document.addEventListener("mouseover", e => {
+  const col = e.target.closest && e.target.closest(".chart .col");
+  let tip = document.getElementById("chart-tip");
+  if (!col) { if (tip) tip.remove(); return; }
+  if (!tip) { tip = document.createElement("div"); tip.id = "chart-tip"; tip.className = "chart-tip"; document.body.appendChild(tip); }
+  tip.textContent = col.dataset.tip;
+  const r = col.getBoundingClientRect(), w = tip.offsetWidth;
+  tip.style.left = Math.min(Math.max(r.left + r.width / 2, w / 2 + 6), innerWidth - w / 2 - 6) + "px";
+  tip.style.top = (r.top + scrollY - 6) + "px";
+});
 
 // Под списком деталей: график, прошлый визит, не связанное с железом, действия с телефоном
 function notes(d) {

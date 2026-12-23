@@ -1594,19 +1594,21 @@ class App:
         cv.delete("all")
         top = max(n for _day, n in data) or 1
         step = W / len(data)
-        bw = max(3, step * 0.65)
-        cv.create_line(0, H, W, H, fill=C["line"])
+        bw = min(px(24), max(3, step - px(2)))        # столбик не шире 24px, между столбиками 2px
+        peak = next(i for i, (_day, n) in enumerate(data) if n == top)
+        cv.create_line(0, H, W, H, fill=C["border"])
         for i, (day, n) in enumerate(data):
             x = i * step + (step - bw) / 2
             if n:
                 h = max(3, n / top * (H - px(18)))
-                cv.create_rectangle(x, H - h, x + bw, H, fill=C["red"], outline="")
-                cv.create_text(x + bw / 2, H - h - px(8), text=str(n), font=font(8), fill=C["muted"])
+                cv.create_rectangle(x, H - h, x + bw, H, fill=C.get("chart", C["accent"]), outline="")
+                if i == peak:                              # число — только над самым высоким днём
+                    cv.create_text(x + bw / 2, H - h - px(8), text=str(n), font=font(8, True), fill=C["text"])
             if repair_dt and day == repair_dt.date():
-                cv.create_line(x + bw / 2, 0, x + bw / 2, H, fill=C["blue"], width=2, dash=(4, 3))
+                cv.create_line(x + bw / 2, 0, x + bw / 2, H, fill=C["muted"], width=1.5, dash=(6, 4))
                 near_right = x + bw / 2 > W - px(70)     # у правого края подпись ставим слева от линии
                 cv.create_text(x + bw / 2 + (-4 if near_right else 4), px(6), text=_("ремонт"),
-                               anchor="ne" if near_right else "nw", font=font(8, True), fill=C["blue"])
+                               anchor="ne" if near_right else "nw", font=font(8), fill=C["muted"])
             if i in (0, len(data) // 2, len(data) - 1):
                 cv.create_text(min(max(x + bw / 2, px(18)), W - px(18)), H + px(12), text=f"{day:%d.%m}",
                                font=font(8), fill=C["muted"])
