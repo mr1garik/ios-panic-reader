@@ -155,11 +155,21 @@ function setConn(label) {
 }
 
 // ---------- навигация ----------
-function show(v) {
+// Переход между вкладками без мигания: пункт меню подсвечивается сразу, а сама вкладка собирается
+// в скрытом виде и показывается целиком, когда готова (а не пустой и потом по частям).
+// Если данные грузятся дольше 250 мс — показываем раньше, чтобы клик не казался зависшим.
+let SHOW_GEN = 0;
+async function show(v) {
+  const gen = ++SHOW_GEN;
   VIEW = v;
-  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
   document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("on", b.dataset.view === v));
-  render();
+  const flip = () => {
+    if (gen !== SHOW_GEN) return;                       // уже нажали другую вкладку
+    document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
+  };
+  if ($("#view-" + v).classList.contains("on")) return render();
+  const early = setTimeout(flip, 250);
+  try { await render(); } finally { clearTimeout(early); flip(); }
 }
 async function render() {
   const f = { phone: renderPhone, parts: renderParts, logs: renderLogs, history: renderHistory, kb: renderKb }[VIEW];
@@ -448,7 +458,7 @@ async function renderLogs() {
       <span class="dot ${x.level}"></span><span class="t" title="${esc(x.title)}">${esc(x.title)}</span><span class="s">${esc(x.date)}</span>
       <span class="sub">${esc(x.kind)}</span></div>`).join("");
   list.onclick = e => { const it = e.target.closest(".item"); if (it) { STATE.logSel = +it.dataset.id; renderLogs(); } };
-  showLog(STATE.logSel);
+  await showLog(STATE.logSel);                     // вкладка показывается уже с открытым логом
 }
 async function showLog(id) {
   const d = await api.log_detail(id);
