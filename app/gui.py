@@ -1479,7 +1479,7 @@ class App:
                 if panics:
                     txt, col = (_("После ремонта снова {0} {1} — проблема не устранена или есть другая.", len(panics), plural(len(panics), 'паника', 'паники', 'паник'))), C["red_text"]
                 else:
-                    txt, col = _("После ремонта паник нет ✓  Показаны только новые сбои."), C["green_text"]
+                    txt, col = _("После ремонта паник нет. Показаны только новые сбои."), C["green_text"]
             else:
                 txt, col = _("Показаны все логи, включая те, что были до ремонта."), C["muted"]
             label(c, txt, 11, color=col, bg=C["blue_bg"], wrap=wl).pack(anchor="w", pady=(px(4), px(0)))

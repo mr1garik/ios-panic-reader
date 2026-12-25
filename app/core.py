@@ -979,3 +979,66 @@ def build_text_report(logs, dev=None, device_lines=(), title_extra=""):
         if l["is_panic"]:
             out.append(build_report(l))
     return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------- серьёзность и группы повторов
+SEVERITIES = ("panic", "crash", "jetsam", "other")
+
+
+def severity(info):
+    """Серьёзность лога: паника ядра, вылет приложения, нехватка памяти (Jetsam) или прочее."""
+    if info["is_panic"]:
+        return "panic"
+    if info["exception"]:
+        return "crash"
+    if "Jetsam" in info["kind"] or info.get("bug_type") == "298":
+        return "jetsam"
+    return "other"
+
+
+def _finding_id(info):
+    for e, _hit in info["findings"]:
+        if e["id"] not in ("wd_generic", "missing_sensor"):
+            return e["id"]
+    return info["findings"][0][0]["id"] if info["findings"] else ""
+
+
+def signature(info):
+    """Сигнатура для группировки повторов: одинаковые паники (тип + отсутствующие датчики)
+    сливаются в одну строку «×14», а не 14 строк."""
+    sev = severity(info)
+    if sev == "panic":
+        sensors = ",".join(sorted(set(info["missing_sensors"])))
+        return f"panic|{panic_part(info) or ''}|{sensors}|{'' if sensors else _finding_id(info) or main_cause(info)}"
+    if sev == "crash":
+        return f"crash|{info['process'] or '?'}|{_finding_id(info)}"
+    if sev == "jetsam":
+        return "jetsam"
+    return f"other|{info['kind']}"
+
+
+def group_logs(logs):
+    """Группы одинаковых логов: [{key, sev, items (новые сверху), first, last (datetime или None)}].
+    Порядок: паники, вылеты, jetsam, прочее; внутри — по числу повторов, потом по свежести."""
+    groups = {}
+    for l in logs:
+        groups.setdefault(signature(l), []).append(l)
+    out = []
+    for key, items in groups.items():
+        items = sorted(items, key=lambda l: str(l["date"]), reverse=True)
+        dts = sorted(d for d in (log_local_dt(l) for l in items) if d)
+        out.append({"key": key, "sev": severity(items[0]), "items": items,
+                    "first": dts[0] if dts else None, "last": dts[-1] if dts else None, "dts": dts})
+    out.sort(key=lambda g: (SEVERITIES.index(g["sev"]), -len(g["items"]),
+                            -(g["last"].timestamp() if g["last"] else 0)))
+    return out
+
+
+def repeat_interval(dts):
+    """Типичный промежуток между повторами в секундах (медиана), если они идут серией, иначе None.
+    Серия — минимум 3 раза и промежутки не больше 6 часов."""
+    if len(dts) < 3:
+        return None
+    gaps = sorted((b - a).total_seconds() for a, b in zip(dts, dts[1:]))
+    med = gaps[len(gaps) // 2]
+    return med if 0 < med <= 6 * 3600 else None

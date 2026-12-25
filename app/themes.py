@@ -64,6 +64,46 @@ for _p in THEMES.values():
     _p.setdefault("btn", _p["blue"])
     _p.setdefault("accent", _p["blue"])      # переключатели, значки, рамка фокуса
 
+# ---------------------------------------------------------------- токены дизайн-системы
+# Окно (HTML) берёт цвета только из этих токенов: имена и значения светлой и тёмной темы — как в дизайн-системе
+# iActivator (tokens.json). Остальные темы раскладываются по тем же именам из своих палитр.
+# Отступления от дизайн-системы (оба — ради контраста WCAG AA):
+#   on-accent в тёмной теме — тёмный (#1a1613): белый на #f4784a даёт 2.8:1;
+#   залитые кнопки берут accent-ink, а не accent: белый на #e06231 даёт 3.5:1, на #b84f22 — 5.0:1.
+# Дополнение к дизайн-системе: chart — цвет столбиков графиков (подобран по правилам графиков, см. выше).
+DS_LIGHT = {
+    "surface": "#f6f4f1", "sidebar": "#efeae3", "card": "#ffffff", "field": "#f3efe9", "line": "#ece6de",
+    "ink": "#211c18", "muted": "#6e645b", "accent": "#e06231", "accent-ink": "#b84f22", "accent-soft": "#e0623114",
+    "on-accent": "#ffffff", "good": "#1a8f4c", "warn": "#b26a00", "danger": "#c9372e",
+    "shadow-card": "0 0.5px 1px #00000010, 0 8px 22px -8px #3a271a1f", "shadow-pop": "0 14px 44px -10px #2a1c1238",
+}
+DS_DARK = {
+    "surface": "#1a1613", "sidebar": "#221d19", "card": "#26211d", "field": "#2e2823", "line": "#352e28",
+    "ink": "#f3eee9", "muted": "#a69b90", "accent": "#f4784a", "accent-ink": "#f98a5e", "accent-soft": "#f4784a26",
+    "on-accent": "#1a1613", "good": "#30d158", "warn": "#ff9f0a", "danger": "#ff6b5e",
+    "shadow-card": "none", "shadow-pop": "0 16px 50px -10px #00000070",
+}
+
+
+def ds_tokens(key, pal=None):
+    """Токены дизайн-системы для темы: {имя: значение}. В CSS они становятся --имя."""
+    pal = pal or THEMES[key]
+    dark = key in DARK_THEMES
+    if key == "light":
+        out = dict(DS_LIGHT)
+    elif key == "dark":
+        out = dict(DS_DARK)
+    else:
+        base = DS_DARK if dark else DS_LIGHT
+        out = dict(base, surface=pal["bg"], sidebar=pal["bar"], card=pal["card"], field=pal["gray_bg"], line=pal["line"],
+                   ink=pal["text"], muted=pal["muted"], accent=pal["accent"], **{
+                       "accent-ink": pal["blue"], "accent-soft": pal["accent"] + ("26" if dark else "14"),
+                       "on-accent": pal["on_accent"]},
+                   good=pal["green_text"], warn=pal["orange_text"], danger=pal["red_text"])
+    out["chart"] = pal["chart"]
+    return out
+
+
 # Названия по-русски — переводятся через i18n при показе
 NAMES = {"system": "Как в системе", "light": "Светлая", "dark": "Тёмная", "night": "Синяя ночь",
          "mint": "Мятная", "graphite": "Графит"}

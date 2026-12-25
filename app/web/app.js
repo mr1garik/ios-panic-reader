@@ -11,8 +11,8 @@ const api = new Proxy({}, {
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let INFO = null, T = {}, VIEW = "phone", LAST_V = -1, BUSY = false, LAST_STATE = null;
-const STATE = { logQ: "", onlyPanic: false, part: null, logSel: null, histQ: "", histSel: null,
-  partSel: null, kbQ: "", kbCat: "Все", kbScope: "base_logs", kbModel: "", kbSel: null, logTab: "explain" };
+const STATE = { logQ: "", logSev: "all", part: null, logGroup: null, logMember: null, histQ: "", histSel: null,
+  partSel: null, kbQ: "", kbCat: "Все", kbScope: "base_logs", kbModel: "", kbSel: null };
 
 // ---------- значки: набор Lucide (ISC, лицензия в web/LICENSE-lucide.txt), один стиль и толщина линий ----------
 const I = {
@@ -39,10 +39,18 @@ const I = {
   bug: '<path d="m8 2 1.88 1.88" /><path d="M14.12 3.88 16 2" /><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1" /><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6" /><path d="M12 20v-9" /><path d="M6.53 9C4.6 8.8 3 7.1 3 5" /><path d="M6 13H2" /><path d="M3 21c0-2.1 1.7-3.9 3.8-4" /><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4" /><path d="M22 13h-4" /><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4" />',
   pen: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" />',
   trash: '<path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" />',
+  arrow: '<path d="M5 12h14" /><path d="m13 6 6 6-6 6" />',
+  chevron: '<path d="m6 9 6 6 6-6" />',
+  x: '<path d="M18 6 6 18" /><path d="m6 6 12 12" />',
+  repeat: '<path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" />',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" />',
+  save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /><path d="M7 3v4a1 1 0 0 0 1 1h7" />',
 };
-const icon = (k, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${I[k] || ""}</svg>`;
+const icon = (k, cls = "") => `<svg class="${cls}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[k] || ""}</svg>`;
 
 // ---------- запуск ----------
+// Вкладки: первые три — как в прототипе (Телефон / Все логи / Справочник ошибок), за ними Детали и История.
+const VIEWS = ["phone", "logs", "kb", "parts", "history"];
 async function boot() {
   INFO = await api.app_info();
   T = INFO.t;
@@ -54,19 +62,26 @@ async function boot() {
   let z0 = INFO.zoom || 1;
   while (z0 > ZOOMS[0] && window.innerWidth / z0 < 900) z0 = ZOOMS[Math.max(0, ZOOMS.findIndex(x => x >= z0) - 1)];
   setZoom(z0, false);
-  // меню группами-карточками, как в iActivator: телефон и логи | история и поиск | настройки и о программе
-  // («Сообщить об ошибке» — в окне «О программе»)
-  const nav = $("#nav"), views = ["phone", "parts", "logs", "history", "kb"];
-  const item = k => `<button class="nav-item" data-view="${k}" title="${esc(T[k])} (${INFO.mod}+${views.indexOf(k) + 1})">${icon(k)}<span>${esc(T[k])}</span></button>`;
-  const tool = (id, ic, label) => `<button class="nav-item" id="${id}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span></button>`;
-  nav.innerHTML = `<div class="grp">${["phone", "parts", "logs"].map(item).join("")}</div>
-    <div class="grp">${["history", "kb"].map(item).join("")}</div>
-    <div class="grp">${tool("btn-settings", "gear", T.settings)}${tool("btn-about", "info", T.about)}</div>`;
-  nav.onclick = e => { const b = e.target.closest(".nav-item[data-view]"); if (b) show(b.dataset.view); };
+  const tabs = $("#tabs");
+  tabs.setAttribute("aria-label", T.sections);
+  tabs.innerHTML = VIEWS.map((k, i) => `<button class="tab-btn" type="button" role="tab" id="tab-${k}" data-view="${k}" aria-controls="view-${k}"
+    aria-selected="false" tabindex="-1" title="${esc(T[k])} (${INFO.mod}+${i + 1})">${esc(T[k])}</button>`).join("");
+  tabs.onclick = e => { const b = e.target.closest(".tab-btn"); if (b) show(b.dataset.view); };
+  // стрелки, Home, End — как у обычных вкладок (WAI-ARIA Tabs)
+  tabs.onkeydown = e => {
+    const i = VIEWS.indexOf(e.target.closest(".tab-btn")?.dataset.view || VIEW), n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: VIEWS.length - 1 }[e.key];
+    if (n === undefined) return;
+    e.preventDefault();
+    const v = VIEWS[(n + VIEWS.length) % VIEWS.length];
+    show(v); $("#tab-" + v).focus();
+  };
+  for (const [id, ic, label] of [["btn-settings", "gear", T.settings], ["btn-about", "info", T.about]]) {
+    const b = $("#" + id); b.innerHTML = icon(ic); b.title = label; b.setAttribute("aria-label", label);
+  }
   $("#btn-about").onclick = about;
   $("#btn-settings").onclick = settingsDialog;
   document.addEventListener("keydown", keys);
-  document.addEventListener("click", e => { if (!e.target.closest("#menu")) $("#menu").hidden = true; });
+  document.addEventListener("click", e => { if (!e.target.closest("#menu") && !e.target.closest("[data-menu]")) $("#menu").hidden = true; });
   document.addEventListener("dragover", e => e.preventDefault());
   document.addEventListener("drop", drop);
   show("phone");
@@ -75,10 +90,10 @@ async function boot() {
   setInterval(poll, 500);
 }
 
+// Цвета — только токены дизайн-системы: --surface, --ink, --accent… (themes.ds_tokens)
 function applyTheme() {
   const r = document.documentElement.style;
-  for (const [k, v] of Object.entries(INFO.palette)) r.setProperty("--c-" + k, v);
-  if (!INFO.palette.accent2) r.setProperty("--c-accent2", INFO.palette.blue);
+  for (const [k, v] of Object.entries(INFO.tokens)) r.setProperty("--" + k, v);
   document.body.classList.toggle("dark", INFO.dark);
   document.body.classList.toggle("light", !INFO.dark);
 }
@@ -109,12 +124,16 @@ function zoomStep(d) {
 }
 function keys(e) {
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && /^[1-5]$/.test(e.key)) { e.preventDefault(); show(["phone", "parts", "logs", "history", "kb"][+e.key - 1]); }
+  if (mod && /^[1-5]$/.test(e.key)) { e.preventDefault(); show(VIEWS[+e.key - 1]); }
   else if (mod && (e.key === "=" || e.key === "+")) { e.preventDefault(); zoomStep(1); }
   else if (mod && e.key === "-") { e.preventDefault(); zoomStep(-1); }
   else if (mod && e.key === "0") { e.preventDefault(); setZoom(1); }
-  else if (mod && e.key.toLowerCase() === "f") { e.preventDefault(); show("kb"); setTimeout(() => $("#kb-q")?.focus(), 50); }
-  else if (e.key === "Escape") { closeModal(); $("#menu").hidden = true; }
+  else if (mod && e.key.toLowerCase() === "f") { e.preventDefault(); const v = VIEW === "logs" ? "logs" : "kb"; show(v); setTimeout(() => $(v === "logs" ? "#logs-q" : "#kb-q")?.focus(), 50); }
+  else if (e.key === "Escape") {
+    if (!$("#modal").hidden) closeModal();
+    else if (!$("#menu").hidden) $("#menu").hidden = true;
+    else if (VIEW === "kb" && STATE.kbSel) { closeKb(); }
+  }
 }
 async function setTheme(k) { await api.set_setting("theme", k); INFO = await api.app_info(); T = INFO.t; applyTheme(); render(); }
 async function setLang(k) {
@@ -135,8 +154,8 @@ async function poll() {
     // подключили телефон: «Доверять», снятие логов, результат — сразу на экран телефона (как в прежнем окне)
     if (p.state !== LAST_STATE) {
       const prev = LAST_STATE; LAST_STATE = p.state;
-      if (prev !== null && p.state === "reading") STATE.partSel = null;       // новый телефон — сначала главная находка
-      if (prev !== null && ["trust", "unlock", "reading", "result"].includes(p.state) && VIEW !== "phone") show("phone");
+      if (prev !== null && p.state === "reading") { STATE.partSel = null; STATE.logGroup = null; STATE.logMember = null; }
+      if (prev !== null && ["trust", "unlock", "reading", "result", "readfail"].includes(p.state) && VIEW !== "phone") show("phone");
     }
     if (p.goto && VIEW !== p.goto) { VIEW = p.goto; show(p.goto); }
     if (p.conn !== undefined && p.conn !== CONN) setConn(p.conn);
@@ -145,7 +164,7 @@ async function poll() {
   BUSY = false;
 }
 
-// плашка внизу меню: подключённый iPhone или «Нет устройства»
+// строка состояния: подключённый iPhone слева, что происходит — посередине
 let CONN = null;
 function setConn(label) {
   CONN = label;
@@ -153,16 +172,20 @@ function setConn(label) {
   $("#conn").classList.toggle("on", !!label);
   $("#conn-t").textContent = label || T.no_device;
 }
+function setFoot(text) { $("#foot-t").textContent = text || ""; }
 
 // ---------- навигация ----------
-// Переход между вкладками без мигания: пункт меню подсвечивается сразу, а сама вкладка собирается
-// в скрытом виде и показывается целиком, когда готова (а не пустой и потом по частям).
+// Переход между вкладками без мигания: вкладка подсвечивается сразу, а содержимое собирается
+// в скрытом виде и показывается целиком, когда готово (а не пустым и потом по частям).
 // Если данные грузятся дольше 250 мс — показываем раньше, чтобы клик не казался зависшим.
 let SHOW_GEN = 0;
 async function show(v) {
   const gen = ++SHOW_GEN;
   VIEW = v;
-  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  document.querySelectorAll(".tab-btn").forEach(b => {
+    const on = b.dataset.view === v;
+    b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+  });
   const flip = () => {
     if (gen !== SHOW_GEN) return;                       // уже нажали другую вкладку
     document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
@@ -177,50 +200,97 @@ async function render() {
 }
 
 // ---------- экран «Телефон» ----------
+// Серийный номер в карточке — частично скрыт (F17•••••XX): экран видит клиент.
+const maskSerial = s => s && s.length > 5 ? s.slice(0, 3) + "•".repeat(s.length - 5) + s.slice(-2) : (s || "");
+
 async function renderPhone() {
   const el = $("#view-phone");
   const d = await api.phone();
-  if (d.state !== "result") {
-    const map = { wait: ["plug", T.wait_t, T.wait_s], start: ["plug", T.wait_t, T.wait_s], trust: ["phone", T.trust_t, T.trust_s],
-      unlock: ["lock", T.unlock_t, T.unlock_s], reading: [null, T.reading_t, T.reading_s], denied: ["warn", T.denied_t, T.denied_s],
-      error: ["warn", T.error_t, d.error], nodriver: ["warn", T.nodriver_t, T.nodriver_s] };
-    const [ic, t, s] = map[d.state] || map.wait;
-    el.classList.remove("p3view");
-    const err = ["error", "denied", "nodriver"].includes(d.state);
-    el.innerHTML = `<div class="hero ${err ? "err" : ""}"><div>
-      ${ic ? `<div class="ic">${icon(ic)}</div>` : `<div class="spinner" style="margin:0 auto 22px"></div>`}
-      <h1>${esc(t)}</h1><p>${esc(s || "")}</p>
-      <div class="row" style="justify-content:center">
-        ${d.state === "error" ? `<button class="btn primary" data-a="again">${esc(T.again)}</button>` : ""}
-        ${d.state === "nodriver" && INFO.win.on ? `<button class="btn primary" data-a="install_driver">${esc(T.drv_install)}</button>` : ""}
-        <button class="btn" data-a="open_files">${icon("file")}${esc(T.open_file)}</button>
-        <button class="btn" data-a="open_folder">${icon("folder")}${esc(T.open_folder)}</button>
-        <button class="btn" data-a="paste">${icon("clip")}${esc(T.paste)}</button>
-      </div></div></div>`;
-    return bindActions(el);
+  if (d.state === "reading") {
+    const p = d.progress, known = p && p.total;
+    const model = d.dev && d.has_dev ? d.dev.model : "iPhone";
+    el.innerHTML = `<div class="center" role="status">
+      <h1>${esc(T.connected_t.replace("{0}", model))}</h1>
+      <p style="margin-bottom:4px">${esc(known ? T.reading_n.replace("{0}", p.done).replace("{1}", p.total) : T.reading_t)}</p>
+      <div class="pbar ${known ? "" : "ind"}" role="progressbar" aria-label="${esc(T.reading_t)}"
+        ${known ? `aria-valuemin="0" aria-valuemax="${p.total}" aria-valuenow="${p.done}"` : ""}><i style="${known ? `width:${Math.round(p.done * 100 / p.total)}%` : ""}"></i></div>
+      <p style="font-size:14px">${esc(T.keep_cable)}</p></div>`;
+    setFoot(T.foot_reading.replace("{0}", model));
+    return;
   }
-  // Три колонки, как Почта на Mac: меню | телефон и список деталей | подробности выбранной детали
-  el.classList.add("p3view");
-  el.innerHTML = `<div class="p3">
-    <div class="p3-list">${devhead(d)}<div class="p3-scroll"><div class="plist">${partList(d.parts)}</div>${notes(d)}</div></div>
-    <div class="p3-det" id="pdetail"></div></div>`;
-  const sel = d.parts.find(r => r.part === STATE.partSel) || d.parts[0];
-  STATE.partSel = sel && sel.part;
-  const showDetail = () => {
-    const pd = $("#pdetail");
-    pd.innerHTML = partDetail(d.parts.find(x => x.part === STATE.partSel), d);
-    pd.scrollTop = 0; pd.classList.remove("scrolled");
-    bindActions(pd);
-  };
-  // крупный заголовок ушёл вверх — название детали появляется в верхней полосе
-  $("#pdetail").onscroll = e => e.target.classList.toggle("scrolled", e.target.scrollTop > 90);
-  el.querySelectorAll(".prow").forEach(r => r.onclick = () => {
-    STATE.partSel = r.dataset.part;
-    el.querySelectorAll(".prow").forEach(x => x.classList.toggle("sel", x === r));
-    showDetail();
-  });
-  bindActions(el.querySelector(".p3-list"));
-  if (sel) showDetail();
+  if (d.state !== "result") return renderPhoneState(el, d);
+  el.innerHTML = `<div class="cols">${deviceCard(d)}<div class="main">${diagnosis(d)}</div></div>`;
+  setFoot(d.foot);
+  bindActions(el);
+  const sr = $("#save-report", el);
+  if (sr) sr.onclick = () => menu(sr, [[T.pdf, false, () => action("save_pdf")], [T.txt, false, () => action("save_txt")]]);
+}
+
+// Пустые состояния и ошибки: подключите iPhone, «Доверять», нет драйвера, не удалось прочитать файл
+function renderPhoneState(el, d) {
+  const map = { wait: ["phone", T.wait_t, T.wait_s2], start: ["phone", T.wait_t, T.wait_s2], trust: ["phone", T.trust_t, T.trust_s],
+    unlock: ["lock", T.unlock_t, T.unlock_s], denied: ["warn", T.denied_t, T.denied_s], error: ["warn", T.error_t, d.error],
+    nodriver: ["warn", T.nodriver_t, T.nodriver_s], readfail: ["file", T.readfail_t, d.error] };
+  const [ic, t, s] = map[d.state] || map.wait;
+  const err = ["error", "denied", "nodriver", "readfail"].includes(d.state);
+  const waiting = ["wait", "start"].includes(d.state);
+  let main = "";
+  if (d.state === "error") main = `<button class="btn pri big" data-a="again">${icon("refresh")}${esc(T.again)}</button>`;
+  else if (d.state === "nodriver" && INFO.win.on) main = `<button class="btn pri big" data-a="install_driver">${esc(T.drv_install)}</button>`;
+  else if (waiting && INFO.has_device) main = `<button class="btn pri big" data-a="again">${icon("plug")}${esc(T.connect)}</button>`;
+  const openCls = main ? "btn big" : "btn pri big";
+  el.innerHTML = `<div class="center ${err ? "err" : ""}" ${err ? 'role="alert"' : ""}>
+    <span class="ill" aria-hidden="true">${icon(ic)}</span>
+    <h1>${esc(t)}</h1><p>${esc(s || "")}</p>
+    <div class="btns">${main}<button class="${openCls}" data-a="open_files">${icon("file")}${esc(T.open_log)}</button></div>
+    <div class="more"><button class="link" data-a="open_folder">${icon("folder")}${esc(T.open_folder)}</button>
+      <button class="link" data-a="paste">${icon("clip")}${esc(T.paste)}</button></div></div>`;
+  setFoot(waiting ? T.foot_wait : t);
+  bindActions(el);
+}
+
+// Слева: модель, iOS и серийный, четыре показателя с цветом серьёзности
+function deviceCard(d) {
+  const st = Object.fromEntries(d.stats.map(s => [s.key, s]));
+  const lv = { green: "good", orange: "warn", red: "bad" };
+  const stat = (k, label) => st[k] ? `<div><div class="k">${esc(label)}</div><div class="v ${lv[st[k].level] || ""}">${esc(st[k].value)}</div></div>` : "";
+  const [ios, serial] = d.dev.sub.split(" · ");
+  const meta = d.has_dev ? `${ios} · SN ${maskSerial(serial)}` : d.dev.sub;
+  return `<div class="dev"><div class="card">
+      <div class="nm">${esc(d.dev.model)}</div>
+      <div class="mt" ${d.has_dev ? `title="SN ${esc(serial)}"` : ""}>${esc(meta)}</div>
+      <div class="grid2">${stat("battery", T.battery)}${stat("cycles", T.cycles)}${stat("panics", T.panics)}${stat("network", T.network)}</div>
+    </div>
+    ${INFO.has_device ? `<button class="btn ghost" data-a="again">${esc(T.other_phone2)}</button>` : ""}
+    <button class="btn ghost" data-a="open_files">${icon("file")}${esc(T.open_log)}</button>
+    ${d.connected ? `<div class="danger-zone"><button class="btn small danger" data-a="erase">${icon("trash")}${esc(T.erase)}</button></div>` : ""}
+  </div>`;
+}
+
+// Справа: «Найдена проблема», уверенность, разбивка по серьёзности, что делать, ссылки, кнопки
+function diagnosis(d) {
+  const g = d.diag, p = g.problem;
+  const chips = g.chips.map(c => `<span class="sev"><span class="dot ${c.level}" aria-hidden="true"></span>${esc(c.text)}</span>`).join("");
+  let h = d.repair ? repairBanner(d.repair) : "";
+  if (p) {
+    const c = p.confidence;
+    h += `<section class="diag ${p.level === "red" ? "" : "orange"}" aria-labelledby="diag-t">
+      <div class="ey">${esc(T.found)}</div><h2 id="diag-t">${esc(p.title)}</h2><p>${esc(p.text)}</p>
+      <div class="meta"><span class="conf">${esc(T.confidence)} <b>${esc(c.label)}</b>
+        <span class="meter" role="meter" aria-label="${esc(T.confidence)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.pct}" aria-valuetext="${esc(c.label + ", " + c.text)}"><i style="width:${c.pct}%"></i></span>${esc(c.text)}</span></div>
+      ${chips ? `<div class="meta" style="margin-top:10px">${chips}</div>` : ""}</section>
+      <div class="card steps"><b>${esc(T.what_to_do)}</b><ol>${p.fix.map(f => `<li>${esc(f)}.</li>`).join("")}</ol>
+        <div class="links">${p.kb ? `<button class="link" data-kb="${esc(p.kb.id)}">${esc(T.kb_more.replace("{0}", p.title))}${icon("arrow")}</button>` : ""}
+          ${p.group ? `<button class="link" data-group="${esc(p.group)}">${esc(p.group_label)}${icon("arrow")}</button>` : ""}</div></div>`;
+  } else {
+    h += `<section class="diag green" aria-labelledby="diag-t"><div class="ey">${esc(T.found_none)}</div>
+      <h2 id="diag-t">${esc(T.phone_ok)}</h2><p>${esc(d.ok_text || T.no_faults)}</p>
+      ${chips ? `<div class="meta">${chips}</div>` : ""}</section>`;
+  }
+  h += `<div class="act"><button class="btn pri" data-view="logs">${esc(T.show_logs)}</button>
+    <button class="btn" id="save-report" data-menu aria-haspopup="menu">${icon("save")}${esc(T.save_report)}${icon("chevron")}</button>
+    ${d.dir ? `<button class="btn" data-a="open_dir">${icon("folder")}${esc(T.open_logs_dir)}</button>` : ""}</div>`;
+  return h;
 }
 
 // Шапка средней колонки: что за телефон и его состояние
@@ -247,10 +317,11 @@ function repairBanner(r) {
 // Список деталей: сверху со сбоями, ниже исправные — как список писем
 function partList(rows) {
   const bad = rows.filter(r => r.level !== "green"), good = rows.filter(r => r.level === "green");
-  const row = r => `<div class="prow ${r.level} ${r.part === STATE.partSel ? "sel" : ""}" data-part="${esc(r.part)}">
-      <span class="dot ${r.level}"></span>
-      <div class="nm"><b>${esc(r.name)}</b>${r.data ? `<span>${esc(r.data)}</span>` : ""}</div>
-      <span class="n">${r.n || ""}</span></div>`;
+  const row = r => `<button type="button" role="option" class="prow ${r.level} ${r.part === STATE.partSel ? "sel" : ""}" data-part="${esc(r.part)}"
+      aria-selected="${r.part === STATE.partSel}" tabindex="${r.part === STATE.partSel ? 0 : -1}">
+      <span class="dot ${r.level}" aria-hidden="true"></span>
+      <span class="nm"><b>${esc(r.name)}</b>${r.data ? `<span>${esc(r.data)}</span>` : ""}</span>
+      <span class="n">${r.n || ""}</span></button>`;
   return (bad.length ? `<div class="grp">${esc(T.faults_grp)}</div>` + bad.map(row).join("") : "") +
     `<div class="grp">${esc(T.ok_grp)}</div>` + good.map(row).join("");
 }
@@ -285,7 +356,7 @@ function partDetail(r, d) {
   if (r.evidence.length) {
     h += `<div class="cap">${esc(T.evidence)} · ${r.n}</div><div class="evidence">${r.evidence.map(e =>
       `<button data-log="${e.id}"><span>${esc(e.date)}</span><span>${esc(e.text)}</span></button>`).join("")}</div>
-      <button class="link" data-part="${esc(r.part)}" style="margin-top:6px">${esc(T.all_part_logs.replace("{0}", r.n))} →</button>`;
+      <button class="link" data-part="${esc(r.part)}" style="margin-top:6px">${esc(T.all_part_logs.replace("{0}", r.n))}${icon("arrow")}</button>`;
   }
   return h + "</div>";
 }
@@ -398,12 +469,21 @@ function notes(d) {
   return h;
 }
 
-// ---------- кнопки-действия ----------
+// ---------- кнопки-действия и перекрёстные ссылки ----------
 function bindActions(el) {
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => action(b.dataset.a, b));
   el.querySelectorAll("[data-view]").forEach(b => b.onclick = () => show(b.dataset.view));
-  el.querySelectorAll("button[data-part], .link[data-part]").forEach(b => b.onclick = () => { STATE.part = b.dataset.part; STATE.logSel = null; show("logs"); });
-  el.querySelectorAll("[data-log]").forEach(b => b.onclick = () => { STATE.part = null; STATE.logQ = ""; STATE.logSel = +b.dataset.log; STATE.logTab = "explain"; show("logs"); });
+  // деталь → её логи; лог-доказательство → его группа в «Все логи»; статья справочника; группа паник
+  el.querySelectorAll(".link[data-part]").forEach(b => b.onclick = () => { STATE.part = b.dataset.part; STATE.logGroup = null; STATE.logMember = null; show("logs"); });
+  el.querySelectorAll("[data-log]").forEach(b => b.onclick = () => { STATE.part = null; STATE.logQ = ""; STATE.logSev = "all"; STATE.logGroup = null; STATE.logMember = +b.dataset.log; show("logs"); });
+  el.querySelectorAll("[data-kb]").forEach(b => b.onclick = () => openKb(b.dataset.kb));
+  el.querySelectorAll("[data-group]").forEach(b => b.onclick = () => { STATE.part = null; STATE.logQ = ""; STATE.logSev = "all"; STATE.logGroup = b.dataset.group; STATE.logMember = null; show("logs"); });
+}
+function openKb(id) {
+  STATE.kbQ = ""; STATE.kbCat = "Все"; STATE.kbSel = id;
+  const q = $("#kb-q"); if (q) q.value = "";
+  document.querySelectorAll("#kb-cats .cat").forEach(x => x.setAttribute("aria-pressed", x.dataset.c === "Все"));
+  show("kb");
 }
 
 async function action(a) {
@@ -414,64 +494,130 @@ async function action(a) {
   LAST_V = -1;
 }
 
-// ---------- экран «Детали» ----------
+// ---------- экран «Детали»: список деталей | подробности, графики, где искать, доказательства ----------
 async function renderParts() {
-  const d = await api.parts();
-  const st = { green: T.st_green, orange: T.st_orange, red: T.st_red };
-  $("#view-parts").innerHTML = `<h1>${esc(d.title)}</h1>
-    <div class="counts">${[["green", T.cnt_green], ["orange", T.cnt_orange], ["red", T.cnt_red]].map(([l, t]) =>
-      `<div class="card lvl-${l}"><b class="t-${l}">${d.counts[l]}</b>${esc(t)}</div>`).join("")}</div>
-    <div class="card lvl-blue" style="margin-bottom:14px"><b>${esc(d.original_t)}</b><div class="small">${esc(d.original)}</div></div>
-    <table class="parts"><thead><tr><th>${esc(T.part)}</th><th>${esc(T.data)}</th><th>${esc(T.fails)}</th><th>${esc(T.status)}</th></tr></thead>
-    <tbody>${d.rows.map(r => `<tr class="${r.level}"><td>${esc(r.name)}</td><td class="muted">${esc(r.data)}</td>
-      <td class="${r.level !== "green" ? "t-" + r.level : ""}">${esc(r.fails)}</td>
-      <td class="t-${r.level}"><span class="dot ${r.level}"></span> ${esc(st[r.level])}</td></tr>`).join("")}</tbody></table>`;
+  const el = $("#view-parts");
+  const d = await api.phone();
+  if (d.state !== "result") {
+    el.innerHTML = `<div class="center"><span class="ill" aria-hidden="true">${icon("parts")}</span><h1>${esc(T.parts)}</h1>
+      <p>${esc(T.no_logs)}</p><div class="btns"><button class="btn pri big" data-a="open_files">${icon("file")}${esc(T.open_log)}</button></div></div>`;
+    setFoot(T.foot_parts);
+    return bindActions(el);
+  }
+  el.innerHTML = `<div class="p3">
+    <div class="p3-list">${devhead(d)}<div class="p3-scroll"><div class="plist" role="listbox" aria-label="${esc(T.parts)}">${partList(d.parts)}</div>${notes(d)}</div></div>
+    <div class="p3-det" id="pdetail"></div></div>`;
+  const sel = d.parts.find(r => r.part === STATE.partSel) || d.parts[0];
+  STATE.partSel = sel && sel.part;
+  const showDetail = () => {
+    const pd = $("#pdetail");
+    pd.innerHTML = partDetail(d.parts.find(x => x.part === STATE.partSel), d);
+    pd.scrollTop = 0; pd.classList.remove("scrolled");
+    bindActions(pd);
+  };
+  // крупный заголовок ушёл вверх — название детали появляется в верхней полосе
+  $("#pdetail").onscroll = e => e.target.classList.toggle("scrolled", e.target.scrollTop > 90);
+  const rows = [...el.querySelectorAll(".prow")];
+  const pick = r => {
+    STATE.partSel = r.dataset.part;
+    rows.forEach(x => { const on = x === r; x.classList.toggle("sel", on); x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; });
+    showDetail();
+  };
+  rows.forEach(r => { r.onclick = () => pick(r); });
+  listKeys(el.querySelector(".plist"), ".prow", r => { pick(r); r.focus(); });
+  bindActions(el.querySelector(".p3-list"));
+  if (sel) showDetail();
+  setFoot(T.foot_parts);
 }
 
-// ---------- экран «Все логи» ----------
+// Стрелки вверх/вниз, Home, End в списке-listbox: выбор переходит к соседней строке
+function listKeys(list, sel, pick) {
+  if (!list) return;
+  list.onkeydown = e => {
+    const rows = [...list.querySelectorAll(sel)];
+    const i = rows.indexOf(document.activeElement.closest(sel));
+    const n = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1 }[e.key];
+    if (n === undefined || !rows.length) return;
+    e.preventDefault();
+    pick(rows[Math.max(0, Math.min(rows.length - 1, n))]);
+  };
+}
+
+// ---------- экран «Все логи»: фильтр по серьёзности, поиск, группы повторов | разбор ----------
+const SEVS = () => [["all", T.sev_all, null], ["panic", T.sev_panic, "red"], ["crash", T.sev_crash, "orange"], ["jetsam", "Jetsam", "gray"]];
 async function renderLogs() {
   const el = $("#view-logs");
-  el.classList.add("split");
   if (!$("#logs-q", el)) {
-    el.innerHTML = `<div class="toolbar">
-        <input type="search" id="logs-q" placeholder="${esc(T.search)}">
-        <label class="chk"><input type="checkbox" id="logs-panic"> ${esc(T.only_panics)}</label>
-        <span id="logs-chip"></span>
-        <span style="flex:1"></span>
-        <button class="btn small" data-a="open_folder">${icon("folder")}${esc(T.open_folder)}</button>
-        <button class="btn small" data-a="open_files">${icon("file")}${esc(T.open_file)}</button>
-      </div>
-      <div class="split-body"><div class="card panel" style="padding:8px"><div class="list" id="logs-list"></div></div>
-      <div class="card panel" id="logs-detail"></div></div>`;
+    el.innerHTML = `<div class="lg2"><div class="lcol">
+        <div class="sevbar" id="sevbar" role="group" aria-label="${esc(T.severity)}"></div>
+        <label class="search">${icon("kb")}<input type="search" id="logs-q" placeholder="${esc(T.logs_ph)}" aria-label="${esc(T.search)}" autocomplete="off"></label>
+        <div class="rows" id="logs-list" role="listbox" aria-label="${esc(T.logs)}"></div></div>
+      <div class="detail" id="logs-detail" aria-live="polite"></div></div>`;
     $("#logs-q").value = STATE.logQ;
-    $("#logs-q").oninput = e => { STATE.logQ = e.target.value; renderLogs(); };
-    $("#logs-panic").onchange = e => { STATE.onlyPanic = e.target.checked; renderLogs(); };
-    bindActions(el);
+    $("#logs-q").oninput = e => { STATE.logQ = e.target.value; STATE.logGroup = null; clearTimeout(LOG_TIMER); LOG_TIMER = setTimeout(renderLogs, 150); };
   }
-  const d = await api.logs_list(STATE.logQ, STATE.onlyPanic, STATE.part);
-  $("#logs-chip").innerHTML = d.part_title ? `<button class="btn small primary" id="clear-part">✕ ${esc(d.part_title)}</button>` : "";
+  const d = await api.logs_list(STATE.logQ, STATE.logSev, STATE.part);
+  setFoot(d.summary);
+  // чипы: «Все 25», «Паники 18»… — счётчики по найденному; фильтр по детали — отдельным чипом с крестиком
+  $("#sevbar").innerHTML = SEVS().map(([k, t, lvl]) => `<button type="button" class="sevchip" data-s="${k}" aria-pressed="${STATE.logSev === k}">
+      ${lvl ? `<span class="dot ${lvl}" aria-hidden="true"></span>` : ""}${esc(t)} <span class="num">${d.counts[k]}</span></button>`).join("") +
+    (d.part_title ? `<button type="button" class="sevchip" id="clear-part" aria-pressed="true" aria-label="${esc(T.clear_filter.replace("{0}", d.part_title))}">${esc(d.part_title)}<span class="x">${icon("x")}</span></button>` : "");
+  $("#sevbar").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { STATE.logSev = b.dataset.s; STATE.logGroup = null; renderLogs(); });
   if (d.part_title) $("#clear-part").onclick = () => { STATE.part = null; renderLogs(); };
-  const list = $("#logs-list");
-  if (!d.items.length) { list.innerHTML = `<div class="empty">${esc(T.no_logs)}</div>`; $("#logs-detail").innerHTML = ""; return; }
-  if (STATE.logSel === null || !d.items.some(x => x.id === STATE.logSel)) STATE.logSel = d.items[0].id;
-  list.innerHTML = d.items.map(x => `<div class="item ${x.id === STATE.logSel ? "sel" : ""}" data-id="${x.id}">
-      <span class="dot ${x.level}"></span><span class="t" title="${esc(x.title)}">${esc(x.title)}</span><span class="s">${esc(x.date)}</span>
-      <span class="sub">${esc(x.kind)}</span></div>`).join("");
-  list.onclick = e => { const it = e.target.closest(".item"); if (it) { STATE.logSel = +it.dataset.id; renderLogs(); } };
-  await showLog(STATE.logSel);                     // вкладка показывается уже с открытым логом
+  const list = $("#logs-list"), box = $("#logs-detail");
+  if (!d.groups.length) {
+    const filtered = STATE.logQ || STATE.logSev !== "all" || STATE.part;
+    list.innerHTML = filtered
+      ? `<div class="empty" role="status"><b>${esc(T.no_match)}</b><span>${esc(T.no_match_s)}</span><button class="btn small" id="logs-reset">${esc(T.reset)}</button></div>`
+      : `<div class="empty"><span>${esc(T.no_logs)}</span><button class="btn small" data-a="open_files">${icon("file")}${esc(T.open_log)}</button></div>`;
+    box.replaceChildren();
+    const r = $("#logs-reset"); if (r) r.onclick = () => { STATE.logQ = ""; STATE.logSev = "all"; STATE.part = null; $("#logs-q").value = ""; renderLogs(); };
+    bindActions(list);
+    return;
+  }
+  // выбранная группа: по ключу, по логу (пришли из «Деталей»), иначе первая
+  let g = d.groups.find(x => x.key === STATE.logGroup) || (STATE.logMember != null && d.groups.find(x => x.ids.includes(STATE.logMember))) || d.groups[0];
+  STATE.logGroup = g.key;
+  list.innerHTML = d.groups.map((x, i) => `<div class="lrow" role="option" id="lg-${i}" data-i="${i}" aria-selected="${x === g}" tabindex="${x === g ? 0 : -1}">
+      <span class="dot ${x.level}" aria-hidden="true"></span><span class="tx"><div class="tt" title="${esc(x.title)}">${esc(x.title)}</div><div class="sb">${esc(x.sub)}</div></span>
+      <span class="cnt" aria-label="${x.n} ${esc(T.times)}">×${x.n}</span></div>`).join("");
+  const pick = (row, focus) => {
+    STATE.logGroup = d.groups[+row.dataset.i].key; STATE.logMember = null;
+    list.querySelectorAll(".lrow").forEach(x => { const on = x === row; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; });
+    if (focus) row.focus();
+    showGroup(d.groups[+row.dataset.i]);
+  };
+  list.onclick = e => { const r = e.target.closest(".lrow"); if (r) pick(r); };
+  listKeys(list, ".lrow", r => pick(r, true));
+  await showGroup(g);                     // вкладка показывается уже с открытым разбором
 }
-async function showLog(id) {
+let LOG_TIMER = null;
+
+// Разбор группы: дата и тип, название, частота повторов, как ведёт себя / почему / что делать,
+// свёрнутый исходный лог (ничего не теряется), ссылка в справочник
+async function showGroup(g) {
+  const id = STATE.logMember != null && g.ids.includes(STATE.logMember) ? STATE.logMember : g.id;
   const d = await api.log_detail(id);
+  if (STATE.logGroup !== g.key) return;        // пока грузили, выбрали другую строку
   const box = $("#logs-detail");
-  box.innerHTML = `<div class="tabs"><span class="seg"><button class="tab ${STATE.logTab === "explain" ? "on" : ""}" data-t="explain">${esc(T.fix)}</button><button class="tab ${STATE.logTab === "raw" ? "on" : ""}" data-t="raw">${esc(T.raw)}</button></span>
-      <span style="flex:1"></span><button class="btn small" id="add-entry">${icon("pen")}${esc(T.add_entry)}</button>
-      <button class="btn small" id="suggest" ${d.suggest ? "" : "disabled"}>${esc(T.suggest)}</button></div>
-    <div id="log-body"></div>`;
-  box.querySelectorAll(".tab").forEach(t => t.onclick = () => { STATE.logTab = t.dataset.t; showLog(id); });
-  $("#suggest").onclick = () => suggestDialog(id, d.suggest);
-  $("#add-entry").onclick = () => entryDialog("log:" + id);
-  $("#log-body").innerHTML = STATE.logTab === "raw" ? `<pre class="raw">${highlight(d.raw, d.highlights)}</pre>` : rich(d.parts);
+  const secs = d.sections.length ? d.sections.map(s => `<div class="sec"><div class="h">${esc(s.title)}</div><div class="b">${esc(s.text)}</div></div>`).join("") : rich(d.parts.slice(2));
+  box.innerHTML = `<div class="dt">${esc(g.meta)}</div><h2>${esc(g.title)}</h2>
+    ${g.freq ? `<span class="freq">${icon("repeat")}${esc(g.freq)}</span>` : ""}
+    ${secs}
+    ${d.kb ? `<div><button class="link" data-kb="${esc(d.kb.id)}">${esc(T.kb_article)}: ${esc(d.kb.title)}${icon("arrow")}</button></div>` : ""}
+    <details class="rawbox"><summary>${esc(T.raw_show)}${icon("chevron")}</summary><pre class="raw">${highlight(d.raw, d.highlights)}</pre></details>
+    <div class="dtools">
+      ${g.n > 1 ? `<label class="small muted row" style="gap:6px">${esc(T.log_of_group)}<select id="member">${g.ids.map((x, i) => `<option value="${x}" ${x === id ? "selected" : ""}>${esc(g.dates[i])}</option>`).join("")}</select></label>` : `<span class="small muted">${esc(d.date)}</span>`}
+      <span style="flex:1"></span>
+      <button class="btn small" id="add-entry">${icon("pen")}${esc(T.add_entry)}</button>
+      <button class="btn small" id="suggest" ${d.suggest ? "" : "disabled"}>${esc(T.suggest)}</button></div>`;
+  const m = $("#member", box);
+  if (m) m.onchange = () => { STATE.logMember = +m.value; showGroup(g); };
+  $("#suggest", box).onclick = () => suggestDialog(id, d.suggest);
+  $("#add-entry", box).onclick = () => entryDialog("log:" + id);
+  bindActions(box);
 }
+
 // «КАК ВЕДЁТ СЕБЯ» → «Как ведёт себя»: заголовки в обычном регистре, как в macOS.
 // Сокращения с цифрами или смешанным регистром (iOS, I2C) не трогаем; в русском/украинском тексте латиницу тоже.
 function sentence(t) {
@@ -511,41 +657,46 @@ function highlight(raw, marks) {
 // ---------- экран «История» ----------
 async function renderHistory() {
   const el = $("#view-history");
-  el.classList.add("split");
   if (!$("#hist-q", el)) {
-    el.innerHTML = `<div class="toolbar"><h1 style="margin:0 12px 0 0">${esc(T.phones_seen)}</h1>
-        <input type="search" id="hist-q" placeholder="${esc(T.search)}">
+    el.innerHTML = `<div class="split"><div class="toolbar"><h1 style="margin:0 12px 0 0;font-size:22px">${esc(T.phones_seen)}</h1>
+        <label class="search">${icon("kb")}<input type="search" id="hist-q" placeholder="${esc(T.search)}" aria-label="${esc(T.search)}"></label>
         <span style="flex:1"></span>
         <span class="row" style="flex-wrap:nowrap"><label class="muted small" for="workshop">${esc(T.workshop)}</label>
           <input type="text" id="workshop" style="width:180px"><button class="btn small" id="ws-save">${esc(T.save)}</button></span></div>
-      <div class="split-body"><div class="card panel" style="padding:8px"><div class="list" id="hist-list"></div></div>
-      <div class="card panel" id="hist-detail"></div></div>`;
+      <div class="split-body"><div class="panel" style="padding:8px"><div class="list" id="hist-list" role="listbox" aria-label="${esc(T.phones_seen)}"></div></div>
+      <div class="panel" id="hist-detail"></div></div></div>`;
     $("#hist-q").oninput = e => { STATE.histQ = e.target.value; renderHistory(); };
     $("#workshop").value = INFO.workshop;
-    $("#ws-save").onclick = async () => { await api.set_workshop($("#workshop").value); toast("ok", T.save + " ✓"); };
+    $("#ws-save").onclick = async () => { await api.set_workshop($("#workshop").value); toast("ok", T.saved); };
   }
   const rows = await api.history_list(STATE.histQ);
+  setFoot(T.foot_hist.replace("{0}", rows.length));
   const list = $("#hist-list");
-  if (!rows.length) { list.innerHTML = `<div class="empty">—</div>`; $("#hist-detail").innerHTML = `<div class="empty">${esc(T.pick_phone)}</div>`; return; }
+  if (!rows.length) {
+    list.innerHTML = `<div class="empty" role="status"><b>${esc(T.no_match)}</b></div>`;
+    $("#hist-detail").innerHTML = `<div class="empty">${esc(T.pick_phone)}</div>`; return;
+  }
   if (!rows.some(r => r.key === STATE.histSel)) STATE.histSel = rows[0].key;
-  list.innerHTML = rows.map(r => `<div class="item ${r.key === STATE.histSel ? "sel" : ""}" data-k="${esc(r.key)}">
-      <span class="dot ${r.level}"></span><span class="t">${esc(r.model)} <span class="muted small">${esc(r.serial)}</span></span><span class="s">${esc(r.date)}</span>
-      <span class="sub t-${r.level}">${esc(r.result)}</span></div>`).join("");
-  list.onclick = e => { const it = e.target.closest(".item"); if (it) { STATE.histSel = it.dataset.k; renderHistory(); } };
+  list.innerHTML = rows.map(r => `<button type="button" class="item ${r.key === STATE.histSel ? "sel" : ""}" role="option" aria-selected="${r.key === STATE.histSel}" tabindex="${r.key === STATE.histSel ? 0 : -1}" data-k="${esc(r.key)}">
+      <span class="dot ${r.level}" aria-hidden="true"></span><span class="t">${esc(r.model)} <span class="muted small mono">${esc(r.serial)}</span></span><span class="s">${esc(r.date)}</span>
+      <span class="sub t-${r.level}">${esc(r.result)}</span></button>`).join("");
+  const pick = it => { STATE.histSel = it.dataset.k; renderHistory().then(() => $(`#hist-list [data-k="${CSS.escape(STATE.histSel)}"]`)?.focus()); };
+  list.onclick = e => { const it = e.target.closest(".item"); if (it) pick(it); };
+  listKeys(list, ".item", pick);
   const p = await api.phone_history(STATE.histSel);
   if (!p) return;
-  $("#hist-detail").innerHTML = `<h1>${esc(p.model)}</h1><div class="muted small">${esc(p.sub)}</div>
-    <div class="cap">${esc(T.note)}</div><textarea id="note" rows="3">${esc(p.note)}</textarea>
+  $("#hist-detail").innerHTML = `<h1 style="font-size:22px">${esc(p.model)}</h1><div class="muted small mono">${esc(p.sub)}</div>
+    <div class="cap">${esc(T.note)}</div><textarea id="note" rows="3" aria-label="${esc(T.note)}">${esc(p.note)}</textarea>
     <div class="row" style="margin-top:6px"><button class="btn small" id="note-save">${esc(T.save_note)}</button></div>
     ${p.repairs.length ? `<div class="cap">${esc(T.repairs)}</div>${p.repairs.map(r => `<div>${esc(r.date)} — ${esc(r.note)}</div>`).join("")}` : ""}
     ${p.battery.length ? `<div class="cap">${esc(T.bat_title)}</div>${batteryChart(p.battery)}` : ""}
     <div class="cap">${esc(T.visits)} (${p.visits.length})</div>
-    ${p.visits.map(v => `<div class="row" style="flex-wrap:nowrap;align-items:flex-start;margin:6px 0"><span class="dot ${v.level}" style="margin-top:7px"></span>
+    ${p.visits.map(v => `<div class="row" style="flex-wrap:nowrap;align-items:flex-start;margin:6px 0"><span class="dot ${v.level}" style="margin-top:7px" aria-hidden="true"></span>
       <div><b>${esc(v.date)}</b><div class="muted small">${esc(v.text)}</div></div></div>`).join("")}
     <div class="row" style="margin-top:14px">
       ${p.has_logs ? `<button class="btn small" id="h-open">${esc(T.open_logs)}</button><button class="btn small" id="h-txt">${esc(T.txt)}</button>` : ""}
       <button class="btn small danger" id="h-del">${icon("trash")}${esc(T.delete_phone)}</button></div>`;
-  $("#note-save").onclick = async () => { await api.set_note(p.key, $("#note").value); toast("ok", T.save_note + " ✓"); };
+  $("#note-save").onclick = async () => { await api.set_note(p.key, $("#note").value); toast("ok", T.saved); };
   if (p.has_logs) {
     $("#h-open").onclick = async () => { await api.open_history_logs(p.key); show("phone"); };
     $("#h-txt").onclick = () => api.history_report(p.key);
@@ -576,48 +727,68 @@ function batteryChart(pts) {
   </svg><table class="sr-only"><caption>${esc(T.bat_title)}</caption>${pts.map(p => `<tr><th>${esc(p.d)}</th><td>${p.v}%</td><td>${p.c ?? ""}</td></tr>`).join("")}</table></div>`;
 }
 
-// ---------- экран «Поиск ошибок» ----------
+// ---------- экран «Справочник ошибок»: поиск, чипы разделов, карточки | статья ----------
 let KB_TIMER = null;
 async function renderKb() {
   const el = $("#view-kb");
-  el.classList.add("split");
   if (!$("#kb-q", el)) {
-    el.innerHTML = `<div style="display:grid;gap:10px">
-        <div class="toolbar"><input type="search" id="kb-q" placeholder="${esc(T.kb)}" style="max-width:none;font-size:16px;padding:11px 14px">
-          <button class="btn" data-a="paste">${icon("clip")}${esc(T.paste)}</button></div>
-        <div class="muted small">${esc(T.kb_hint)}</div>
-        <div class="toolbar">
-          ${[["base", T.scope_base], ["base_logs", T.scope_logs], ["all", T.scope_all]].map(([v, t]) =>
-            `<label class="chk"><input type="radio" name="scope" value="${v}" ${v === STATE.kbScope ? "checked" : ""}> ${esc(t)}</label>`).join("")}
-          <span style="flex:1"></span><label class="muted small">${esc(T.model)}</label>
-          <select id="kb-model"><option value="">${esc(T.all_models)}</option>${INFO.models.map(([n]) => `<option>${esc(n)}</option>`).join("")}</select>
-        </div>
-        <div class="chipbar" id="kb-cats">${INFO.categories.map(([k, t]) => `<button class="tab ${k === STATE.kbCat ? "on" : ""}" data-c="${esc(k)}">${esc(t)}</button>`).join("")}</div>
-      </div>
-      <div class="split-body"><div class="card panel" style="padding:8px"><div class="list" id="kb-list"></div></div>
-      <div class="card panel" id="kb-detail"></div></div>`;
+    el.innerHTML = `<div class="kb">
+      <label class="search">${icon("kb")}<input type="search" id="kb-q" placeholder="${esc(T.kb_ph)}" aria-label="${esc(T.kb)}" autocomplete="off"></label>
+      <div class="cats" id="kb-cats" role="group" aria-label="${esc(T.categories)}">
+        ${INFO.categories.map(([k, t]) => `<button type="button" class="cat" data-c="${esc(k)}" aria-pressed="${k === STATE.kbCat}">${esc(t)}</button>`).join("")}
+        <span class="kb-opts">
+          <select id="kb-model" aria-label="${esc(T.model)}"><option value="">${esc(T.all_models)}</option>${INFO.models.map(([n]) => `<option>${esc(n)}</option>`).join("")}</select>
+          <select id="kb-scope" aria-label="${esc(T.scope)}">${[["base", T.scope_base], ["base_logs", T.scope_logs], ["all", T.scope_all]].map(([v, t]) =>
+            `<option value="${v}" ${v === STATE.kbScope ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+          <button class="btn small" data-a="paste">${icon("clip")}${esc(T.paste)}</button></span></div>
+      <div class="kb-body" id="kb-body"><div class="kb-scroll" id="kb-list"></div>
+        <aside class="kb-det" id="kb-detail" aria-live="polite" hidden></aside></div></div>`;
+    $("#kb-q").value = STATE.kbQ;
     $("#kb-q").oninput = e => { STATE.kbQ = e.target.value; clearTimeout(KB_TIMER); KB_TIMER = setTimeout(renderKb, 250); };
-    el.querySelectorAll("input[name=scope]").forEach(r => r.onchange = () => { STATE.kbScope = r.value; renderKb(); });
+    $("#kb-scope").onchange = e => { STATE.kbScope = e.target.value; renderKb(); };
     $("#kb-model").onchange = e => { STATE.kbModel = e.target.value; STATE.kbSel = null; renderKb(); };
-    $("#kb-cats").onclick = e => { const b = e.target.closest(".tab"); if (!b) return; STATE.kbCat = b.dataset.c;
-      $("#kb-cats").querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b)); renderKb(); };
-    bindActions(el);
+    $("#kb-cats").onclick = e => { const b = e.target.closest(".cat"); if (!b) return; STATE.kbCat = b.dataset.c;
+      $("#kb-cats").querySelectorAll(".cat").forEach(x => x.setAttribute("aria-pressed", x === b)); renderKb(); };
+    bindActions($("#kb-cats"));
   }
   const groups = await api.kb(STATE.kbQ, STATE.kbCat, STATE.kbScope, STATE.kbModel);
-  const ids = groups.flatMap(g => g.items.map(i => i.id));
-  if (!ids.includes(STATE.kbSel)) STATE.kbSel = ids[0] || null;
-  $("#kb-list").innerHTML = groups.map(g => `<div class="group-title">${esc(g.title)}</div>` + g.items.map(i =>
-    `<div class="item ${i.id === STATE.kbSel ? "sel" : ""}" data-id="${esc(i.id)}">${i.level ? `<span class="dot ${i.level}"></span>` : "<span></span>"}
-      <span class="t" title="${esc(i.title)}">${esc(i.title)}</span><span class="s">${esc(i.where)}</span></div>`).join("")).join("");
-  $("#kb-list").onclick = e => { const it = e.target.closest(".item"); if (it) { STATE.kbSel = it.dataset.id; renderKb(); } };
-  if (!STATE.kbSel) { $("#kb-detail").innerHTML = `<div class="empty">${esc(T.nothing)}</div>`; return; }
+  const all = groups.flatMap(g => g.items);
+  const ids = all.map(i => i.id);
+  if (STATE.kbSel && !ids.includes(STATE.kbSel) && !STATE.kbSel.startsWith("model:")) STATE.kbSel = null;
+  const many = groups.filter(g => g.items.length || g.busy).length > 1;
+  const card = i => `<button type="button" class="kbc" data-id="${esc(i.id)}" aria-current="${i.id === STATE.kbSel}">
+      <span class="cc"><span class="dot ${i.sev || i.level || "gray"}" aria-hidden="true"></span>${esc(i.cat || i.where)}</span>
+      <span class="tt">${esc(i.title)}</span>${i.text ? `<span class="tx">${esc(i.text)}</span>` : ""}</button>`;
+  $("#kb-list").innerHTML = all.length || groups.some(g => g.busy)
+    ? groups.filter(g => g.items.length || g.busy).map(g => (many ? `<div class="kb-sec">${esc(g.title)}</div>` : "") +
+        `<div class="kbgrid">${g.items.map(card).join("")}</div>`).join("")
+    : `<div class="empty" role="status"><b>${esc(T.no_match)}</b><span>${esc(T.nothing)}</span><button class="btn small" id="kb-reset">${esc(T.reset)}</button></div>`;
+  const r = $("#kb-reset"); if (r) r.onclick = () => { STATE.kbQ = ""; $("#kb-q").value = ""; STATE.kbCat = "Все"; STATE.kbModel = ""; $("#kb-model").value = "";
+    $("#kb-cats").querySelectorAll(".cat").forEach(x => x.setAttribute("aria-pressed", x.dataset.c === "Все")); renderKb(); };
+  $("#kb-list").onclick = e => { const it = e.target.closest(".kbc"); if (it) { STATE.kbSel = it.dataset.id; showKb(true); } };
+  setFoot(T.foot_kb);
+  await showKb(false);
+}
+async function showKb(focus) {
+  const det = $("#kb-detail"), body = $("#kb-body");
+  $("#kb-list").querySelectorAll(".kbc").forEach(x => x.setAttribute("aria-current", x.dataset.id === STATE.kbSel));
+  if (!STATE.kbSel) { det.hidden = true; body.classList.remove("has-sel"); return; }
   const it = await api.kb_item(STATE.kbSel);
-  $("#kb-detail").innerHTML = (it.editable ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px">
-      <button class="btn small" id="kb-edit">${icon("pen")}${esc(it.user ? T.edit_entry : T.add_entry)}</button>
-      ${it.user ? `<button class="btn small danger" id="kb-del">${icon("trash")}${esc(T.delete)}</button>` : ""}</div>` : "") + rich(it.parts);
+  det.innerHTML = `<div class="bar">
+      ${it.editable ? `<button class="btn small" id="kb-edit">${icon("pen")}${esc(it.user ? T.edit_entry : T.add_entry)}</button>` : ""}
+      ${it.user ? `<button class="btn small danger" id="kb-del">${icon("trash")}${esc(T.delete)}</button>` : ""}
+      <button class="icon-btn" id="kb-close" title="${esc(T.close)}" aria-label="${esc(T.close)}">${icon("x")}</button></div>` + rich(it.parts);
+  det.hidden = false; body.classList.add("has-sel");
+  $("#kb-close").onclick = closeKb;
   if (it.editable) $("#kb-edit").onclick = () => entryDialog(STATE.kbSel);
   if (it.user) $("#kb-del").onclick = () => confirmBox(T.delete, it.entry_id, T.delete, async () => {
     await api.delete_entry(it.entry_id); STATE.kbSel = null; renderKb(); });
+  if (focus) $("#kb-close").focus();
+  else $(`#kb-list [data-id="${CSS.escape(STATE.kbSel)}"]`)?.scrollIntoView({ block: "nearest" });
+}
+function closeKb() {
+  const id = STATE.kbSel; STATE.kbSel = null; showKb(false);
+  $(`#kb-list [data-id="${CSS.escape(id || "")}"]`)?.focus();
 }
 
 // ---------- окна ----------
@@ -736,7 +907,7 @@ function settingsDialog() {
   $("#st-theme", b).onchange = e => setTheme(e.target.value);
   $("#st-lang", b).onchange = e => { closeModal(); setLang(e.target.value); };
   $("#st-zoom", b).onchange = e => setZoom(+e.target.value);
-  $("#st-ws-save", b).onclick = async () => { await api.set_workshop($("#st-ws", b).value); INFO.workshop = $("#st-ws", b).value; toast("ok", T.save + " ✓"); };
+  $("#st-ws-save", b).onclick = async () => { await api.set_workshop($("#st-ws", b).value); INFO.workshop = $("#st-ws", b).value; toast("ok", T.saved); };
   $("#st-auto", b).onchange = e => { INFO.auto_update = e.target.checked; api.set_setting("auto_update", e.target.checked); };
   if (INFO.win.on) {
     driverRow($("#st-drv", b));
@@ -790,7 +961,7 @@ async function bugDialog() {
   $("#b-det", b).value = details;
   $("#b-what", b).focus();
   $("#m-no", b).onclick = closeModal;
-  $("#m-copy", b).onclick = () => { copyText($("#b-what", b).value + "\n\n" + $("#b-det", b).value); toast("ok", T.copy + " ✓"); };
+  $("#m-copy", b).onclick = () => { copyText($("#b-what", b).value + "\n\n" + $("#b-det", b).value); toast("ok", T.copied); };
   $("#m-ok", b).onclick = () => { api.bug_send($("#b-what", b).value, $("#b-det", b).value); closeModal(); };
 }
 

@@ -46,7 +46,7 @@ const frame = (src, dst) => execFileSync(PY, ["-c",
       gif.push(f);
       if (keep) frame(f, path.join(out, name + ".png"));
     };
-    const go = async v => { await pg.click(`.nav-item[data-view="${v}"]`); await pg.waitForTimeout(400); };
+    const go = async v => { await pg.click(`#tab-${v}`); await pg.waitForTimeout(400); };
     await snap("4_result");
     await pg.evaluate(() => document.querySelector(".p3-scroll .chart")?.scrollIntoView({ block: "center" }));
     await pg.evaluate(() => document.querySelector(".p3-det").scrollTo(0, 1e6));

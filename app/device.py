@@ -60,7 +60,20 @@ async def _read_battery(lockdown, dev):
     dev["battery_serial"] = bat.get("Serial") or (bat.get("BatteryData") or {}).get("Serial")
 
 
-async def _device_job(serial, out_root, on_info):
+def _count_new(folder, since):
+    """Сколько файлов в папке записано после момента since (для счётчика «37 из 52»)."""
+    n = 0
+    for root, _dirs, files in os.walk(folder):
+        for f in files:
+            try:
+                if os.path.getmtime(os.path.join(root, f)) >= since:
+                    n += 1
+            except OSError:
+                pass
+    return n
+
+
+async def _device_job(serial, out_root, on_info, on_progress=None):
     from pymobiledevice3.lockdown import create_using_usbmux
     from pymobiledevice3.services.crash_reports import CrashReportsManager
 
@@ -95,10 +108,30 @@ async def _device_job(serial, out_root, on_info):
         await _ma(crm.flush())  # переносит свежие логи в папку CrashReports
     except Exception:
         pass
+    # Сколько логов на телефоне — чтобы показать «Снимаю логи… 37 из 52». Если узнать не удалось,
+    # окно показывает просто «Снимаю логи…».
+    total = None
     try:
-        await _ma(crm.pull(out_dir, erase=False, progress_bar=False))
-    except TypeError:
-        await _ma(crm.pull(out_dir, erase=False))
+        names = await _ma(crm.ls("/", -1))
+        total = len([n for n in names if os.path.splitext(str(n))[1]]) or None
+    except Exception:
+        total = None
+    stop = threading.Event()
+    started = time.time() - 1
+
+    def watch():
+        while not stop.wait(0.5):
+            if on_progress:
+                on_progress(_count_new(out_dir, started), total)
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
+    try:
+        try:
+            await _ma(crm.pull(out_dir, erase=False, progress_bar=False))
+        except TypeError:
+            await _ma(crm.pull(out_dir, erase=False))
+    finally:
+        stop.set()
     try:
         await _ma(lockdown.close())
     except Exception:
@@ -183,7 +216,8 @@ class DeviceWatcher(threading.Thread):
     def process(self, serial):
         try:
             dev = asyncio.run(_device_job(serial, logs_root(),
-                                          lambda d: self.events.put(("info", d))))
+                                          lambda d: self.events.put(("info", d)),
+                                          lambda done, total: self.events.put(("progress", done, total))))
             self.done.add(serial)
             self.pulled.add(serial)
             self._last_state = None

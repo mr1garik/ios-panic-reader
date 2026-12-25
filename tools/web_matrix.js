@@ -47,9 +47,9 @@ function audit() {
   const app = document.querySelector("#app").getBoundingClientRect();
   if (app.bottom > vh + 2) probs.push(`окно выше экрана: низ на ${Math.round(app.bottom)}, а высота ${vh}`);
   const foot = document.querySelector("#conn")?.getBoundingClientRect();
-  if (foot && (foot.bottom > vh + 2 || foot.height < 10)) probs.push(`плашка устройства внизу меню не видна (низ ${Math.round(foot.bottom)} из ${vh})`);
-  const side = document.querySelector("#side");
-  if (side && side.scrollHeight > side.clientHeight + 2) probs.push("меню не помещается по высоте");
+  if (foot && (foot.bottom > vh + 2 || foot.height < 10)) probs.push(`строка состояния не видна (низ ${Math.round(foot.bottom)} из ${vh})`);
+  const tabs = document.querySelector("#tabs");
+  if (tabs && tabs.scrollWidth > tabs.clientWidth + 2) probs.push("вкладки не помещаются по ширине");
   const det = document.querySelector(".p3-det"), lst = document.querySelector(".p3-list");
   if (det && det.offsetParent && document.querySelector(".p3") && getComputedStyle(document.querySelector(".p3")).display === "grid") {
     if (det.clientWidth < 380) probs.push(`подробностям мало места: ${det.clientWidth} px`);
@@ -63,7 +63,8 @@ function audit() {
   const leaves = [];
   const modalOpen = !document.querySelector("#modal").hidden;
   for (const el of document.querySelectorAll(modalOpen ? "#modal *" : "#app *")) {
-    if (!vis(el) || el.closest("[hidden]") || el.closest("svg") || el.closest(".sr-only")) continue;   // .sr-only — только для экранного диктора
+    if (!vis(el) || el.closest("[hidden]") || el.closest("svg") || el.closest(".sr-only")) continue;
+    if (el.closest("details:not([open]) > :not(summary)")) continue;      // свёрнутое содержимое <details> не рисуется   // .sr-only — только для экранного диктора
     const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
     const s = getComputedStyle(el);
     // обрезано без многоточия (кроме прокручиваемых блоков, полей ввода и графика)
@@ -132,15 +133,15 @@ function audit() {
         const tag = `${sw}x${sh}@${dpr * 100}%_z${zoom}_${lang}_${theme}_${ENGINE}`;
         const probs = [];
         for (const v of ["phone", "parts", "logs", "history", "kb"]) {
-          await pg.click(`.nav-item[data-view="${v}"]`); await pg.waitForTimeout(450);
+          await pg.click(`#tab-${v}`); await pg.waitForTimeout(450);
           for (const p of await pg.evaluate(audit)) probs.push(`${v}: ${p}`);
-          if (v === "phone") {
-            await pg.evaluate(() => ["#view-phone", ".p3", ".p3-scroll", ".p3-det"].forEach(q => document.querySelector(q)?.scrollTo(0, 1e6))); await pg.waitForTimeout(200);
-            for (const p of await pg.evaluate(audit)) probs.push(`phone (низ): ${p}`);
+          if (v === "phone" || v === "parts") {
+            await pg.evaluate(() => ["#view-phone", "#view-parts", ".p3", ".p3-scroll", ".p3-det"].forEach(q => document.querySelector(q)?.scrollTo(0, 1e6))); await pg.waitForTimeout(200);
+            for (const p of await pg.evaluate(audit)) probs.push(`${v} (низ): ${p}`);
           }
           if (theme === THEMES[0] || v === "phone") await pg.screenshot({ path: `${out}/${tag}_${v}.png` });
         }
-        await pg.click(".nav-item[data-view=logs]"); await pg.click('.tab[data-t="raw"]'); await pg.waitForTimeout(300);
+        await pg.click("#tab-logs"); await pg.click(".rawbox summary"); await pg.waitForTimeout(300);
         for (const p of await pg.evaluate(audit)) probs.push(`raw: ${p}`);
         await pg.click("#btn-about"); await pg.waitForTimeout(300);
         for (const p of await pg.evaluate(audit)) probs.push(`about: ${p}`);

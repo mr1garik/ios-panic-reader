@@ -71,7 +71,21 @@ BOARD = {
 def _ui_strings():
     """Подписи интерфейса на текущем языке (страница не знает переводов)."""
     return {
-        "phone": _("Телефон"), "parts": _("Детали"), "logs": _("Все логи"), "history": _("История"), "kb": _("Поиск ошибок"),
+        "phone": _("Телефон"), "parts": _("Детали"), "logs": _("Все логи"), "history": _("История"), "kb": _("Справочник ошибок"),
+        "sections": _("Разделы"), "wait_s2": _("Разблокируйте телефон и нажмите «Доверять». Программа сама снимет логи и покажет, что с телефоном."),
+        "connect": _("Подключить iPhone"), "open_log": _("Открыть файл лога…"), "keep_cable": _("Не отключайте кабель"),
+        "connected_t": _("{0} подключён"), "reading_n": _("Снимаю логи… {0} из {1}"), "foot_wait": _("Ожидание iPhone…"),
+        "foot_reading": _("{0} подключён · снимаю логи"), "readfail_t": _("Не удалось прочитать файл"),
+        "found": _("Найдена проблема"), "confidence": _("Уверенность"), "what_to_do": _("Что делать"),
+        "kb_more": _("Подробнее в справочнике: {0}"), "save_report": _("Сохранить отчёт"), "open_logs_dir": _("Открыть папку с логами"),
+        "other_phone2": _("Подключить другой телефон"), "sev_all": _("Все"), "sev_panic": _("Паники"), "sev_crash": _("Вылеты"),
+        "severity": _("Серьёзность"), "logs_ph": _("mic1, NAND, Telegram…"), "no_match": _("Ничего не найдено"),
+        "no_match_s": _("Попробуйте другое слово или сбросьте фильтр."), "reset": _("Сбросить фильтр"),
+        "raw_show": _("Показать исходный текст лога"), "kb_article": _("Статья в справочнике"), "log_of_group": _("Лог из группы"),
+        "times": _("раз"), "kb_ph": _("например: перезагружается, 4013, нет сети"), "categories": _("Разделы справочника"),
+        "scope": _("Где искать"), "foot_kb": _("Справочник: паники, датчики, коды iTunes, симптомы"),
+        "foot_parts": _("Детали: состояние и сбои по каждой детали"), "foot_hist": _("Телефонов в истории: {0}"),
+        "clear_filter": _("Убрать фильтр: {0}"), "saved": _("Сохранено"), "copied": _("Скопировано"), "file_kind": _("Тип"),
         "about": _("О программе"), "theme": _("Цветовая тема"), "lang": _("Язык"),
         "wait_t": _("Подключите iPhone кабелем"), "wait_s": _("Логи снимутся сами, и программа скажет, что не так."),
         "trust_t": _("Нажмите «Доверять» на iPhone"), "trust_s": _("Разблокируйте телефон и подтвердите подключение."),
@@ -181,6 +195,103 @@ def _highlights(l):
     return sorted(out, key=len, reverse=True)[:30]
 
 
+SEV_LEVEL = {"panic": "red", "crash": "orange", "jetsam": "gray", "other": "gray"}
+
+
+def _sev_label(sev):
+    return {"panic": _("Паника"), "crash": _("Вылет приложения"), "jetsam": "Jetsam", "other": _("Прочее")}[sev]
+
+
+def _group_title(g):
+    """Название вида ошибки: деталь и отсутствующие датчики — «Шлейф зарядки (нет mic1, prs0)»."""
+    l = g["items"][0]
+    if g["sev"] != "panic":
+        return views.log_title(l)
+    part = core.panic_part(l)
+    sensors = sorted(set(l["missing_sensors"]))
+    if part:
+        name = core.PART_NAMES[part]
+        return (name.split(" (")[0] + _(" (нет {0})", ", ".join(sensors))) if sensors else name
+    return core.main_cause(l)
+
+
+def _span(seconds):
+    m = max(1, round(seconds / 60))
+    if m < 60:
+        return _("{0} мин", m)
+    h = round(m / 60)
+    if h < 48:
+        return _("{0} ч", h)
+    d = round(h / 24)
+    return _("{0} {1}", d, plural(d, "день", "дня", "дней"))
+
+
+def _frequency(dts):
+    """«повторяется каждые ~3 мин · 12 раз за 36 мин» — для серии повторов; иначе пусто."""
+    every = core.repeat_interval(dts)
+    if every is None:
+        return ""
+    n = len(dts)
+    total = (dts[-1] - dts[0]).total_seconds()
+    times = _("{0} {1}", n, plural(n, "раз", "раза", "раз|много"))
+    when = _("за {0}", _span(total)) if total <= 6 * 3600 else _("с {0} по {1}", f"{dts[0]:%d.%m}", f"{dts[-1]:%d.%m}")
+    return _("повторяется каждые ~{0}", _span(every)) + f" · {times} {when}"
+
+
+def _sections(l):
+    """Разделы разбора лога: как ведёт себя, почему, что делать. Пусто — если лог не опознан."""
+    e = next((e for e, _hit in l["findings"] if e["id"] not in ("wd_generic", "missing_sensor")), None)
+    e = e or (l["findings"][0][0] if l["findings"] else None)
+    why = []
+    for sname in dict.fromkeys(l["missing_sensors"]):
+        d = core.sensor_info(sname)
+        why.append(f"{sname} — {d['name']}. {core.sensor_where(d['where'], l.get('product') or '')}".strip())
+    if not e and not why:
+        return []
+    out = []
+    if e and e.get("symptoms"):
+        out.append({"key": "how", "title": _("Как ведёт себя"), "text": e["symptoms"]})
+    text = " ".join(why) if why else (e or {}).get("cause", "")
+    if text:
+        out.append({"key": "why", "title": _("Почему"), "text": (_("Система не видит: ") + text) if why else text})
+    if e and e.get("fix"):
+        out.append({"key": "fix", "title": _("Что делать"), "text": e["fix"]})
+    return out
+
+
+# Карточки справочника: цвет метки серьёзности по разделу и короткое название раздела
+CAT_LEVEL = {"Паника ядра": "red", "Ошибка iTunes / восстановления": "red", "Симптомы телефона": "red",
+             "Датчики (Missing sensor)": "orange", "Шины I2C": "orange"}
+CAT_SHORT = {"Паника ядра": "Паники", "Датчики (Missing sensor)": "Датчики", "Вылет приложения": "Приложения",
+             "Ошибка iTunes / восстановления": "Ошибки iTunes", "Логи и версии iOS": "Логи и iOS",
+             "Симптомы телефона": "Симптомы"}
+
+
+def _kb_text(typ, key):
+    """Одна-две фразы для карточки справочника."""
+    if typ == "entry":
+        e = KB[key]
+        t = (e.get("cause") or e.get("symptoms") or "").strip()
+    elif typ == "sensor":
+        d = core.sensor_info(key)
+        t = core.sensor_where(d["where"], "")
+    elif typ == "i2c":
+        b = core.I2C_BUSES[key]
+        t = ", ".join(b.get("devices", [])[:4]) if isinstance(b.get("devices"), list) else ""
+    else:
+        t = ""
+    if len(t) > 150:
+        cut = t[:150]
+        t = (cut[:cut.rfind(". ") + 1] if ". " in cut[40:] else cut.rsplit(" ", 1)[0] + "…")
+    return t
+
+
+def _readable(l):
+    """Программа поняла файл: это паника, отчёт о сбое или лог iOS с моделью/версией, а не случайный текст."""
+    return bool(l.get("is_panic") or l.get("exception") or l.get("process") or l.get("bug_type")
+                or l.get("product") or l.get("os"))
+
+
 class _Events(queue.Queue):
     """Очередь событий телефона; listener(ev) узнаёт о событии сразу, даже когда окно скрыто в трее."""
     listener = None
@@ -200,6 +311,7 @@ class Backend:
     def __init__(self, with_device=True):
         self.history = History()
         self.logs, self.known = [], set()
+        self._failed = []                  # файлы, которые не удалось разобрать при последнем открытии
         self.dev = None
         self.prev_visit = None
         self.after_repair = True
@@ -212,6 +324,7 @@ class Backend:
         self.version_seen = 0              # растёт при каждом изменении — страница перерисовывается
         self.update_info = None
         self.update_progress = None        # {"done", "total", "state": downloading|installing|failed, "error"}
+        self.read_progress = None          # (снято, всего или None) пока снимаются логи
         self._cancel = None
         self.archive, self.archive_busy = None, False
         self._kb_logs = []                 # логи, найденные последним поиском
@@ -243,6 +356,7 @@ class Backend:
 
     def _load(self, paths):
         new = []
+        self._failed = []
         for f in collect_files(paths):
             if f in self.known:
                 continue
@@ -250,7 +364,7 @@ class Backend:
             try:
                 new.append(parse_log(f))
             except Exception:
-                pass
+                self._failed.append(os.path.basename(f))
         self.logs.extend(new)
         self.logs.sort(key=lambda l: str(l["date"]), reverse=True)
         self._changed()
@@ -317,6 +431,9 @@ class Backend:
         elif kind == "info":
             self.dev = ev[1]
             self.phone_state = "reading"
+            self.read_progress = None
+        elif kind == "progress":           # «Снимаю логи… 37 из 52»
+            self.read_progress = (ev[1], ev[2])
         elif kind == "pulled":
             self.dev = ev[1]
             self.logs.clear()
@@ -363,7 +480,7 @@ class Backend:
         return {
             "version": updater.current_version(), "lang": i18n.LANG, "langs": i18n.LANGS,
             "theme": theme, "theme_key": key, "themes": {k: _(v) for k, v in themes.NAMES.items()},
-            "palette": pal, "dark": key in themes.DARK_THEMES, "zoom": self.history.setting("zoom", 1.0), "t": _ui_strings(),
+            "palette": pal, "tokens": themes.ds_tokens(key, pal), "dark": key in themes.DARK_THEMES, "zoom": self.history.setting("zoom", 1.0), "t": _ui_strings(),
             "mod": "⌘" if IS_MAC else "Ctrl", "data_dir": self._data_dir(),
             "auto_update": self.history.setting("auto_update", True), "has_device": bool(self.watcher),
             "win": {"on": IS_WIN, "autostart_ok": winint.autostart_supported(), "autostart": winint.autostart_enabled(),
@@ -371,11 +488,10 @@ class Backend:
                     "assoc_ok": winint.assoc_supported(), "assoc": winint.assoc_enabled()},
             "donate": {"address": DONATE_ADDRESS, "network": DONATE_NETWORK},
             "workshop": self.history.setting("workshop", "") or "",
-            "categories": [["Все", _("Все")], ["Симптомы телефона", _("Симптомы")]] +
-                          [[c, _({"Паника ядра": "Паники", "Датчики (Missing sensor)": "Датчики",
-                                  "Вылет приложения": "Приложения", "Ошибка iTunes / восстановления": "Ошибки iTunes",
-                                  "Логи и версии iOS": "Логи и iOS"}.get(c, c))]
-                           for c in CATEGORIES if c != "Симптомы телефона"] + [[_("Шины I2C"), _("Шины I2C")]],
+            # чипы справочника в порядке прототипа: Все / Симптомы / Паники / Датчики / Ошибки iTunes / Приложения, потом редкие
+            "categories": [["Все", _("Все")]] + [[c, _(CAT_SHORT[c])] for c in (
+                "Симптомы телефона", "Паника ядра", "Датчики (Missing sensor)", "Ошибка iTunes / восстановления",
+                "Вылет приложения", "Логи и версии iOS") if c in CATEGORIES] + [[_("Шины I2C"), _("Шины I2C")]],
             "models": [[n, c] for n, c in core.model_choices()],
         }
 
@@ -385,7 +501,9 @@ class Backend:
         # подключение нового телефона (Доверять / разблокировать / снимаю логи / ошибка) показывается
         # поверх прошлого результата — как в прежнем окне
         if st != "result":
-            return {"state": st, "error": self.error_text, "dev": self._dev_view()}
+            rp = self.read_progress if st == "reading" else None
+            return {"state": st, "error": self.error_text, "dev": self._dev_view(), "has_dev": bool(self.dev),
+                    "progress": {"done": min(rp[0], rp[1] or rp[0]), "total": rp[1]} if rp else None}
         logs = self._view_logs()
         d = self.dev
         panics = core.phone_panics(logs)
@@ -406,7 +524,7 @@ class Backend:
             if self.after_repair:
                 text = (_("После ремонта снова {0} {1} — проблема не устранена или есть другая.", len(panics),
                           plural(len(panics), 'паника', 'паники', 'паник')), "red") if panics else \
-                    (_("После ремонта паник нет ✓  Показаны только новые сбои."), "green")
+                    (_("После ремонта паник нет. Показаны только новые сбои."), "green")
             else:
                 text = (_("Показаны все логи, включая те, что были до ремонта."), "muted")
             out["repair"] = {"title": _("Ремонт отмечен {0}", f"{when:%d.%m.%Y %H:%M}") + (f": {rnote}" if rnote else ""),
@@ -453,6 +571,10 @@ class Backend:
                                           f"{data[-1][0]:%d.%m}", sum(n for _d, n in data))
                 if repair:
                     out["chart"]["split"] = self._repair_split(self.logs, repair[0])
+        out["diag"] = self._diagnosis(logs, panics, out["problems"])
+        n = len(self.logs)
+        out["foot"] = _("Готово · {0} {1}", n, plural(n, "лог", "лога", "логов")) + (
+            " · " + _("сохранены в {0}", d["dir"]) if d and d.get("dir") else "")
         crashes = [l for l in logs if not l["is_panic"] and l["exception"]]
         jetsam = [l for l in logs if "Jetsam" in l["kind"] or l["bug_type"] == "298"]
         if crashes:
@@ -464,6 +586,53 @@ class Backend:
         if jetsam:
             out["other"].append(("gray", _("{0} раз не хватило памяти (Jetsam) — это нормально", len(jetsam))))
         return out
+
+    def _diagnosis(self, logs, panics, problems):
+        """Главный вывод для экрана «Телефон»: что сломано, насколько уверены, сколько и каких сбоев,
+        что делать и куда перейти (справочник, эти логи)."""
+        sev = Counter(core.severity(l) for l in logs)
+        last = max((d for d in (core.log_local_dt(l) for l in panics) if d), default=None)
+        out = {"counts": {"panic": len(panics), "crash": sev["crash"], "jetsam": sev["jetsam"]},
+               "last": f"{last:%d.%m %H:%M}" if last else "", "problem": None, "chips": []}
+        for key, level, forms in (("panic", "red", ("паника", "паники", "паник")),
+                                  ("crash", "orange", ("вылет", "вылета", "вылетов")), ("jetsam", "gray", None)):
+            n = out["counts"][key]
+            if n:
+                out["chips"].append({"level": level, "text": f"{n} " + (plural(n, *forms) if forms else "jetsam")})
+        if last:
+            out["chips"].append({"level": "red", "text": _("последняя {0}", out["last"])})
+        if not problems:
+            return out
+        p = problems[0]
+        groups = [g for g in core.group_logs(panics) if core.panic_part(g["items"][0]) == p["part"]]
+        top = groups[0] if groups else None
+        same = len(top["items"]) if top else p["count"]
+        share = same / len(panics) if panics else 0
+        level = "high" if share >= .8 and same >= 3 else "mid" if share >= .5 else "low"
+        how = p["how"].split(". ")[0].rstrip(".") + "."
+        out["problem"] = {
+            "title": p["title"].split(" (")[0], "level": p["level"],
+            "text": f"{how} {p['why']}", "fix": p["fix"],
+            "confidence": {"level": level, "label": {"high": _("высокая"), "mid": _("средняя"), "low": _("низкая")}[level],
+                           "pct": round(share * 100),
+                           "text": _("{0} из {1} {2} одинаковые", same, len(panics), plural(len(panics), "паники", "паник", "паник"))},
+            "group": top["key"] if top else None, "group_n": same,
+            "group_label": _("Показать эти {0} {1}", same, plural(same, "паника", "паники", "паник")) if same > 1 else _("Показать этот лог"),
+            "kb": self._kb_link(top["items"][0] if top else None)}
+        return out
+
+    @staticmethod
+    def _kb_link(l):
+        """Статья справочника для лога: запись базы по найденной причине, иначе первый отсутствующий датчик."""
+        if not l:
+            return None
+        ids = {e["id"]: i for i, e in enumerate(KB)}
+        for e, _hit in l["findings"]:
+            if e["id"] in ids and e["id"] not in ("wd_generic", "missing_sensor"):
+                return {"id": f"entry:{ids[e['id']]}", "title": e["title"]}
+        for s in l["missing_sensors"]:
+            return {"id": f"sensor:{s}", "title": _("Датчик {0} — {1}", s, core.sensor_info(s)["name"])}
+        return None
 
     def _chart_window(self):
         """Последний день окна графика: сегодня, а если за месяц паник не было — день последней паники."""
@@ -570,7 +739,7 @@ class Backend:
         out = []
         if d.get("battery_health") is not None:
             h = d["battery_health"]
-            out.append(("battery", f"{h}%", "green" if h >= 80 else "red"))
+            out.append(("battery", f"{h}%", "green" if h >= 90 else "orange" if h >= 80 else "red"))
         if d.get("battery_cycles") is not None:
             out.append(("cycles", str(d["battery_cycles"]), None))
         out.append(("panics", str(len(panics)), "green" if not panics else ("orange" if len(panics) < 3 else "red")))
@@ -589,20 +758,46 @@ class Backend:
                 "original_t": _("Оригинальность деталей")}
 
     # ------------------------------------------------------------------ экран «Все логи»
-    def logs_list(self, q="", only_panic=False, part=None):
+    def logs_list(self, q="", sev="all", part=None, only_panic=False):
+        """Логи, сгруппированные по сигнатуре: одна строка на вид ошибки с числом повторов.
+        Счётчики по серьёзности считаются по найденному (с учётом поиска), фильтр по серьёзности — сверху."""
+        if only_panic:
+            sev = "panic"
         q = (q or "").strip().lower()
-        out = []
-        for i, l in enumerate(self.logs):
-            if only_panic and not l["is_panic"]:
-                continue
+        index = {id(l): i for i, l in enumerate(self.logs)}
+        found = []
+        for l in self.logs:
             if part and core.panic_part(l) != part:
                 continue
-            title = views.log_title(l)
-            if q and q not in (title + l["panic"] + l["process"] + os.path.basename(l["file"])).lower():
+            if q and q not in (views.log_title(l) + l["panic"] + l["process"] + " ".join(l["missing_sensors"]) +
+                               core.main_cause(l) + os.path.basename(l["file"])).lower():
                 continue
-            out.append({"id": i, "title": title, "date": str(l["date"])[:16], "kind": core.tkind(l["kind"]),
-                        "level": views.log_level(l)})
-        return {"items": out, "part_title": core.PART_NAMES.get(part) if part else None}
+            found.append(l)
+        counts = Counter(core.severity(l) for l in found)
+        shown = found if sev in ("all", None, "") else [l for l in found if core.severity(l) == sev]
+        groups = []
+        for g in core.group_logs(shown):
+            first = g["items"][0]
+            n = len(g["items"])
+            when = f"{g['last']:%d.%m %H:%M}" if g["last"] else str(first["date"])[:16]
+            kind = _sev_label(g["sev"]) if g["sev"] != "other" else core.tkind(first["kind"])
+            groups.append({
+                "key": g["key"], "id": index[id(first)], "ids": [index[id(l)] for l in g["items"]],
+                "title": _group_title(g), "sev": g["sev"], "level": SEV_LEVEL[g["sev"]], "n": n, "kind": kind,
+                "date": when, "sub": " · ".join([when, _("последняя из серии")] if n > 1 else [when]) + " · " + kind,
+                "meta": " · ".join([when, kind] + ([_("группа из {0} {1}", n, plural(n, "одинакового", "одинаковых", "одинаковых"))]
+                                                   if n > 1 else [])),
+                "freq": _frequency(g["dts"]),
+                "dates": [str(l["date"])[:16] for l in g["items"]]})
+        groups_n = len(groups)
+        panics = sum(1 for l in shown if core.severity(l) == "panic")
+        return {"groups": groups, "items": groups,
+                "counts": {"all": len(found), "panic": counts["panic"], "crash": counts["crash"], "jetsam": counts["jetsam"]},
+                "total": len(self.logs),
+                "summary": _("{0} {1} · {2} {3} · сгруппировано в {4} {5}", len(shown),
+                             plural(len(shown), "лог", "лога", "логов"), panics, plural(panics, "паника", "паники", "паник"),
+                             groups_n, plural(groups_n, "вид", "вида", "видов")),
+                "part_title": core.PART_NAMES.get(part) if part else None}
 
     def log_detail(self, i):
         l = self.logs[int(i)]
@@ -613,7 +808,8 @@ class Backend:
             except Exception:
                 raw = l.get("panic", "")
         return {"parts": views.log_parts(l), "raw": raw[:200000], "highlights": _highlights(l),
-                "suggest": core.report_for_database(l) if core.has_content(l) else ""}
+                "suggest": core.report_for_database(l) if core.has_content(l) else "",
+                "sections": _sections(l), "kb": self._kb_link(l), "date": str(l["date"])[:16]}
 
     # ------------------------------------------------------------------ экран «История»
     def history_list(self, q=""):
@@ -721,7 +917,8 @@ class Backend:
         groups.append({"title": _("В базе ошибок ({0})", len(rows)),
                        "items": [{"id": f"{typ}:{key}", "title": title,
                                   "where": _("Своя запись") if typ == "entry" and KB[key].get("user") else _(c),
-                                  "level": "green" if typ == "entry" and KB[key].get("user") else ""}
+                                  "level": "green" if typ == "entry" and KB[key].get("user") else "",
+                                  "sev": CAT_LEVEL.get(c, "gray"), "cat": _(CAT_SHORT.get(c, c)), "text": _kb_text(typ, key)}
                                  for typ, key, title, c in rows[:800]]})
         q = (q or "").strip()
         if q and scope != "base":
@@ -812,6 +1009,16 @@ class Backend:
             self.known.clear()
             self.after_repair = True
         new = self._load(paths)
+        unread = self._failed + [os.path.basename(l["file"]) for l in new if not _readable(l)]
+        if unread and not any(_readable(l) for l in self.logs):
+            # «Не удалось прочитать файл»: ни одного лога, в котором программа нашла бы панику или ошибку
+            self.logs = [l for l in self.logs if _readable(l)]
+            self.phone_state = "readfail"
+            names = ", ".join(unread[:3]) + (f" +{len(unread) - 3}" if len(unread) > 3 else "")
+            self.error_text = _("{0} — в файле нет паники или ошибки, которые программа понимает. "
+                                "Проверьте, что это лог iPhone (.ips, .panic), или вставьте текст лога.", names)
+            self._changed()
+            return True
         if not new:
             self._notice("info", _("Новых логов не найдено."))
             return False
